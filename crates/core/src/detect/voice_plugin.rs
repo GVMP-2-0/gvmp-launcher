@@ -262,7 +262,7 @@ mod tests {
         let mut config = Config::embedded();
         let platform =
             || fixtures::with_voice_plugin(fixtures::with_teamspeak(FakePlatform::new()));
-        for release in [&config.voice_plugin.previous[0], &config.voice_plugin.beta] {
+        for release in &config.voice_plugin.previous {
             let old = platform().hash(&fixtures::voice_dll(), &release.dll_sha256);
             let update = run(&old).state();
             assert!(update.is_ready());
@@ -277,6 +277,7 @@ mod tests {
             &config.voice_plugin.stable.dll_sha256.to_uppercase(),
         );
         let teamspeak = teamspeak::detect(&recent);
+        config.voice_plugin.beta = Some(config.voice_plugin.previous[0].clone());
         for channel in [VoiceChannel::Stable, VoiceChannel::Beta] {
             config.voice_plugin.channel = channel;
             let state = detect(&recent, &config, &teamspeak).state();

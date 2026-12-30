@@ -16,6 +16,7 @@ Verwende einen freigeschalteten Testzugang und einen Windows-PC mit GTA V Legacy
 | Geschlossenes Discord und TeamSpeak | Beide starten beim Klick auf **Spielen**. Discord fordert bei Bedarf zur Anmeldung auf. |
 | Plugin 1.2.5 oder 1.2.6-beta-8 | Der Launcher bietet ein Update auf 1.3.0 an. Der Spielstart bleibt möglich. |
 | Plugin 1.3.0 | Der Launcher erkennt die installierte Version und bietet kein weiteres Update an. Nach dem TeamSpeak-Neustart sind Verbindung und ID auf dem GVMP-TeamSpeak sichtbar. |
+| Plugin-Installation | Der Launcher ruft zuerst `version.json` und dann das freigegebene `.ts3_plugin` vom GVMP-CDN ab. Bei fehlender oder abweichender Versionsangabe startet kein Installer. |
 | Spielbeitritt | Du erreichst den Spawn. Prüfe mit einer zweiten Person, dass ihr euch gegenseitig hört. |
 | Fehlende Discord-Kennung | Der Launcher zeigt die Discord-Hilfe. Kann FiveM nicht beendet werden, bleibt die Hilfe offen und es erfolgt kein zweiter Start. |
 | Abgelehnter Zugang | Beachte die Meldung in FiveM. Eine fehlende Registrierung löst keinen Discord-Neustart aus. |

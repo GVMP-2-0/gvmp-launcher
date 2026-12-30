@@ -125,7 +125,7 @@ export function failureText(failure: InstallFailure): string {
     case "checksum_mismatch":
       return "Die geladene Datei ist beschädigt oder wurde verändert und wurde deshalb nicht gestartet.";
     case "version_lookup_failed":
-      return "Die Plugin-Version ist ungültig. Lade den Launcher erneut herunter.";
+      return "Die freigegebene Plugin-Version konnte nicht bestätigt werden. Prüfe, ob ein Launcher-Update verfügbar ist.";
     case "teamspeak_missing":
       return "TeamSpeak 3 wurde nicht gefunden. Installiere es zuerst.";
     case "package_installer_missing":

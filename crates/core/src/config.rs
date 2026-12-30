@@ -63,9 +63,10 @@ pub struct VoicePluginConfig {
     #[serde(default)]
     pub channel: VoiceChannel,
     pub stable: VoiceRelease,
-    pub beta: VoiceRelease,
+    pub beta: Option<VoiceRelease>,
     #[serde(default)]
     pub previous: Vec<VoiceRelease>,
+    pub version_url: String,
     pub package_url: String,
     pub file_name: String,
     pub dll_name: String,
@@ -77,6 +78,13 @@ pub enum VoiceChannel {
     #[default]
     Stable,
     Beta,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct VoiceVersions {
+    current_version: Option<String>,
+    current_beta_version: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -129,12 +137,25 @@ impl VoicePluginConfig {
     pub fn target(&self) -> &VoiceRelease {
         match self.channel {
             VoiceChannel::Stable => &self.stable,
-            VoiceChannel::Beta => &self.beta,
+            VoiceChannel::Beta => self.beta.as_ref().unwrap_or(&self.stable),
         }
     }
 
+    pub fn matches_manifest(&self, bytes: &[u8]) -> bool {
+        let Ok(versions) = serde_json::from_slice::<VoiceVersions>(bytes) else {
+            return false;
+        };
+        let announced = match self.channel {
+            VoiceChannel::Stable => versions.current_version,
+            VoiceChannel::Beta => versions.current_beta_version,
+        };
+        announced.as_deref() == Some(self.target().version.as_str())
+    }
+
     fn releases(&self) -> impl Iterator<Item = &VoiceRelease> {
-        [&self.stable, &self.beta].into_iter().chain(&self.previous)
+        std::iter::once(&self.stable)
+            .chain(&self.beta)
+            .chain(&self.previous)
     }
 
     pub fn identify(&self, hash: &str) -> Option<&VoiceRelease> {
@@ -278,7 +299,7 @@ mod tests {
                 config.is_url_allowed(&plugin.package_url.replace("{version}", &release.version))
             );
         }
-        assert_ne!(plugin.stable.dll_sha256, plugin.beta.dll_sha256);
+        assert!(config.is_url_allowed(&plugin.version_url));
         assert!(config.voice_plugin.package_url.contains("{version}"));
         assert!(config.voice_plugin.file_name.contains("{version}"));
     }
@@ -307,7 +328,7 @@ mod tests {
 
     #[test]
     fn validates_voice_versions_and_orders_beta_builds_numerically() {
-        let mut older = Config::embedded().voice_plugin.beta;
+        let mut older = Config::embedded().voice_plugin.stable;
         let mut newer = older.clone();
         older.version = "1.2.6-beta-9".into();
         newer.version = "1.2.6-beta-10".into();
@@ -352,8 +373,8 @@ mod tests {
     #[test]
     fn extracts_host_without_port() {
         assert_eq!(
-            https_host("https://CDN128.gvmp.de:443/a"),
-            Some("cdn128.gvmp.de".to_string())
+            https_host("https://CDN.gvmp.de:443/a"),
+            Some("cdn.gvmp.de".to_string())
         );
         assert_eq!(https_host("https://host:abc/a"), None);
         assert_eq!(https_host("ftp://host/a"), None);

@@ -7,6 +7,8 @@ use gvmp_launcher_core::install::{CancelFlag, Transport, TransportError};
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(20);
 const STALL_TIMEOUT: Duration = Duration::from_secs(45);
 const MAX_REDIRECTS: usize = 5;
+const MANIFEST_TIMEOUT: Duration = Duration::from_secs(10);
+const MAX_MANIFEST_BYTES: usize = 16 * 1024;
 
 pub struct HttpTransport {
     client: reqwest::Client,
@@ -74,6 +76,27 @@ fn map_error(error: reqwest::Error) -> TransportError {
 }
 
 impl Transport for HttpTransport {
+    fn manifest(&self, url: &str, cancel: &CancelFlag) -> Result<Vec<u8>, TransportError> {
+        tauri::async_runtime::block_on(async {
+            tokio::time::timeout(MANIFEST_TIMEOUT, async {
+                let mut response = self.open(url).await?;
+                let mut bytes = Vec::new();
+                while let Some(chunk) = Self::next_chunk(&mut response).await? {
+                    if cancel.is_cancelled() {
+                        return Err(TransportError::Cancelled);
+                    }
+                    if bytes.len() + chunk.len() > MAX_MANIFEST_BYTES {
+                        return Err(TransportError::Failed("manifest too large".into()));
+                    }
+                    bytes.extend_from_slice(&chunk);
+                }
+                Ok(bytes)
+            })
+            .await
+            .map_err(|_| TransportError::Failed("timeout".into()))?
+        })
+    }
+
     fn download(
         &self,
         url: &str,

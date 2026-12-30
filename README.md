@@ -24,6 +24,8 @@ Du brauchst Windows 10 oder 11 auf einem x64-PC und **GTA V Legacy**. Bei einer 
 
 Der Launcher bietet **GVMP-Voice 1.3.0** an. Hast du noch 1.2.5 oder 1.2.6-beta-8 installiert, kannst du über **Aktualisieren** wechseln. Der Spielstart bleibt möglich. Für die Anzeige der TeamSpeak-ID und die Prüfung der Serververbindung brauchst du die lokale ID-Abfrage, die ab 1.2.6-beta-2 verfügbar ist.
 
+Beim Installieren oder Aktualisieren vergleicht der Launcher die [aktuelle Plugin-Version](https://cdn.gvmp.de/s/live/ts-plugin/version.json) mit der freigegebenen Version. Stimmen die Angaben überein, lädt er das Paket und prüft dessen SHA-256-Prüfsumme. Die Erkennung einer vorhandenen Installation funktioniert auch ohne Zugriff auf das CDN.
+
 Der Launcher erkennt die in der Konfiguration hinterlegten Originaldateien anhand ihrer SHA-256-Prüfsummen. Eine abweichende Datei wird als „Version unbekannt“ angezeigt. Du entscheidest selbst, ob du das angebotene Paket installierst. Starte TeamSpeak nach einem Plugin-Wechsel neu.
 
 Wenn FiveM dein Discord-Konto nicht erkannt hat, prüfe die Anmeldung in Discord und bestätige eine eventuell offene Anfrage von FiveM. Über die entsprechende Meldung im Launcher kannst du FiveM anschließend neu starten.
@@ -77,7 +79,7 @@ Unter Windows prüfen `cargo clippy --locked --workspace --all-targets -- -D war
 
 Unter Windows erzeugt `npm run tauri -- build --ci -- --locked` die Datei `target/release/gvmp-launcher.exe`. Unter Linux baut `scripts/build-windows.sh` mit Docker und cargo-xwin die Datei `target/GVMP-Launcher.exe`. Die Oberfläche ist jeweils in der EXE enthalten.
 
-Die [Release-Anleitung](docs/releasing.md) beschreibt Versionswechsel, Signaturprüfung und Veröffentlichung. Serveradressen und Voice-Pakete werden beim Kompilieren aus [launcher.config.json](launcher.config.json) übernommen.
+Mit `npm run release -- "Commit-Nachricht"` kannst du auf `main` die vorgemerkten Änderungen und den Release-Tag signieren und gemeinsam pushen. Das startet die Veröffentlichung im Beta-Kanal. Die [Release-Anleitung](docs/releasing.md) beschreibt Versionswechsel, Prüfungen und Veröffentlichung.
 
 ## Lizenz
 

@@ -20,7 +20,7 @@ import type {
 type Listener<T> = (payload: T) => void;
 
 const megabyte = 1024 * 1024;
-const voiceTarget = voicePlugin.channel === "beta" ? voicePlugin.beta.version : voicePlugin.stable.version;
+const voiceTarget = (voicePlugin.channel === "beta" ? voicePlugin.beta ?? voicePlugin.stable : voicePlugin.stable).version;
 const order: ComponentId[] = ["gta", "fivem", "teamspeak", "voice_plugin", "discord"];
 
 const readyDetail: Record<ComponentId, string> = {

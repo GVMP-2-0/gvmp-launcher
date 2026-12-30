@@ -60,6 +60,8 @@ pub enum TransportError {
 }
 
 pub trait Transport: Send + Sync {
+    fn manifest(&self, url: &str, cancel: &CancelFlag) -> Result<Vec<u8>, TransportError>;
+
     fn download(
         &self,
         url: &str,
@@ -201,6 +203,16 @@ fn install_voice_plugin(
     on_progress(Progress::phase(id, Phase::Preparing));
     let version = plugin.target();
     if !version.is_valid() {
+        return Err(InstallError::VersionLookupFailed);
+    }
+    if !ctx.config.is_url_allowed(&plugin.version_url) {
+        return Err(InstallError::HostNotAllowed);
+    }
+    if cancel.is_cancelled() {
+        return Err(InstallError::Cancelled);
+    }
+    let manifest = ctx.transport.manifest(&plugin.version_url, cancel)?;
+    if !plugin.matches_manifest(&manifest) {
         return Err(InstallError::VersionLookupFailed);
     }
     let url = plugin.package_url.replace("{version}", &version.version);
@@ -350,12 +362,28 @@ mod tests {
 
     #[derive(Default)]
     struct FakeTransport {
+        manifest: Option<&'static str>,
         failures: HashMap<String, TransportError>,
         cancel_during_download: bool,
         requests: Mutex<Vec<String>>,
     }
 
     impl Transport for FakeTransport {
+        fn manifest(&self, url: &str, _cancel: &CancelFlag) -> Result<Vec<u8>, TransportError> {
+            self.requests
+                .lock()
+                .unwrap()
+                .push(format!("manifest:{url}"));
+            if let Some(error) = self.failures.get(url) {
+                return Err(error.clone());
+            }
+            Ok(self
+                .manifest
+                .unwrap_or(r#"{"currentVersion":"1.3.0","currentBetaVersion":"1.3.0"}"#)
+                .as_bytes()
+                .to_vec())
+        }
+
         fn download(
             &self,
             url: &str,
@@ -636,23 +664,35 @@ mod tests {
     fn installs_only_the_pinned_voice_package_of_the_selected_channel() {
         use crate::config::VoiceChannel;
         let mut config = Config::embedded();
-        for (channel, version) in [
-            (VoiceChannel::Stable, "1.3.0"),
-            (VoiceChannel::Beta, "1.2.6-beta-8"),
+        for (channel, manifest) in [
+            (
+                VoiceChannel::Stable,
+                r#"{"currentVersion":"1.3.0","currentBetaVersion":"1.4.0"}"#,
+            ),
+            (
+                VoiceChannel::Beta,
+                r#"{"currentVersion":"1.2.5","currentBetaVersion":"1.3.0"}"#,
+            ),
         ] {
             config.voice_plugin.channel = channel;
-            let package = format!("{DOWNLOADS}\\GVMP-Voice-{version}.ts3_plugin");
+            let package = format!("{DOWNLOADS}\\GVMP-Voice-1.3.0.ts3_plugin");
             let platform = fixtures::with_teamspeak(FakePlatform::new()).hash(
                 &package,
                 &config.voice_plugin.target().sha256.to_uppercase(),
             );
-            let transport = FakeTransport::default();
+            let transport = FakeTransport {
+                manifest: Some(manifest),
+                ..FakeTransport::default()
+            };
             let (result, _) =
                 execute_with(&config, &platform, &transport, ComponentId::VoicePlugin);
             assert_eq!(result, Ok(()));
             assert_eq!(
                 transport.requests.lock().unwrap().as_slice(),
-                [format!("download:https://cdn128.gvmp.de/assets/ts-plugin/GVMP-Voice-{version}.ts3_plugin->{package}")]
+                [
+                    "manifest:https://cdn.gvmp.de/s/live/ts-plugin/version.json".to_string(),
+                    format!("download:https://cdn.gvmp.de/s/live/ts-plugin/GVMP-Voice-1.3.0.ts3_plugin->{package}"),
+                ]
             );
             assert_eq!(
                 platform.calls(),
@@ -665,12 +705,51 @@ mod tests {
     }
 
     #[test]
+    fn rejects_invalid_or_unapproved_voice_versions_before_downloading() {
+        let platform = fixtures::with_teamspeak(FakePlatform::new());
+        for manifest in [
+            "not JSON",
+            r#"{"currentTeamVersion":"1.3.0","currentBetaVersion":"1.3.0"}"#,
+            r#"{"currentVersion":"1.2.5"}"#,
+            r#"{"currentVersion":"1.4.0"}"#,
+            r#"{"currentVersion":"1.3.0/other"}"#,
+        ] {
+            let transport = FakeTransport {
+                manifest: Some(manifest),
+                ..FakeTransport::default()
+            };
+            let (result, _) = execute(&platform, &transport, ComponentId::VoicePlugin);
+            assert_eq!(result, Err(InstallError::VersionLookupFailed));
+            assert_eq!(transport.requests.lock().unwrap().len(), 1);
+        }
+        assert!(platform.calls().is_empty());
+    }
+
+    #[test]
+    fn a_failed_voice_lookup_never_starts_an_install() {
+        let platform = fixtures::with_teamspeak(FakePlatform::new());
+        let mut config = Config::embedded();
+        let mut transport = FakeTransport::default();
+        transport.failures.insert(
+            config.voice_plugin.version_url.clone(),
+            TransportError::Failed("offline".into()),
+        );
+        let (result, _) = execute_with(&config, &platform, &transport, ComponentId::VoicePlugin);
+        assert_eq!(result, Err(InstallError::DownloadFailed("offline".into())));
+        config.voice_plugin.version_url = "https://example.com/version.json".into();
+        let (result, _) = execute_with(&config, &platform, &transport, ComponentId::VoicePlugin);
+        assert_eq!(result, Err(InstallError::HostNotAllowed));
+        assert_eq!(transport.requests.lock().unwrap().len(), 1);
+        assert!(platform.calls().is_empty());
+    }
+
+    #[test]
     fn refuses_unreadable_or_wrong_voice_hashes_and_removes_the_download() {
         let mut config = Config::embedded();
         let package = format!("{DOWNLOADS}\\GVMP-Voice-1.3.0.ts3_plugin");
         for platform in [
             FakePlatform::new(),
-            FakePlatform::new().hash(&package, &config.voice_plugin.beta.sha256),
+            FakePlatform::new().hash(&package, &config.voice_plugin.previous[0].sha256),
         ] {
             let platform = fixtures::with_teamspeak(platform);
             let (result, _) = execute_with(
@@ -694,6 +773,7 @@ mod tests {
     fn never_reinstalls_or_downgrades_a_known_current_or_newer_plugin() {
         use crate::config::VoiceChannel;
         let mut config = Config::embedded();
+        config.voice_plugin.beta = Some(config.voice_plugin.previous[0].clone());
         let platform = fixtures::complete().hash(
             &fixtures::voice_dll(),
             &config.voice_plugin.stable.dll_sha256,

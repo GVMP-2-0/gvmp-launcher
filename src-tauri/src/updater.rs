@@ -147,7 +147,7 @@ pub fn spawn(app: AppHandle) {
 
 #[cfg(test)]
 mod tests {
-    use std::{fs, path::Path};
+    use std::{fs, path::PathBuf};
 
     use tauri_plugin_updater::{RemoteRelease, UpdaterExt};
 
@@ -197,7 +197,9 @@ mod tests {
     #[test]
     #[ignore = "requires the signed release artifacts"]
     fn verifies_signed_release() {
-        let release = Path::new(env!("CARGO_MANIFEST_DIR")).join("../release");
+        let release = std::env::var_os("GVMP_RELEASE_DIR")
+            .map(PathBuf::from)
+            .unwrap_or_else(|| PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../release"));
         let manifest = fs::read(release.join("latest.json")).unwrap();
         let signature = fs::read_to_string(release.join("GVMP-Launcher.exe.sig")).unwrap();
         let bytes = fs::read(release.join("GVMP-Launcher.exe")).unwrap();

@@ -9,6 +9,9 @@ on:
 permissions:
   contents: read
 
+env:
+  CARGO_PROFILE_DEV_DEBUG: "0"
+
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
@@ -39,6 +42,9 @@ jobs:
           components: clippy, rustfmt
           targets: x86_64-pc-windows-gnu
       - uses: Swatinem/rust-cache@v2
+        with:
+          cache-on-failure: true
+          save-if: ${{ github.ref_type != 'tag' }}
       - run: cargo fmt --all --check
       - run: cargo clippy --locked -p gvmp-launcher-core --all-targets -- -D warnings
       - run: cargo clippy --locked -p gvmp-launcher-core --all-targets --target x86_64-pc-windows-gnu -- -D warnings
@@ -48,15 +54,29 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: clippy
       - uses: Swatinem/rust-cache@v2
-      - run: npm ci
-      - run: npm run build
+        with:
+          cache-on-failure: true
+          save-if: ${{ github.ref_type != 'tag' }}
       - run: cargo clippy --locked --workspace --all-targets -- -D warnings
       - run: cargo test --locked --workspace
+      - name: Locate the compiled updater tests
+        if: github.ref_type == 'tag'
+        shell: pwsh
+        run: |
+          $tests = @(cargo test --locked --workspace --no-run --message-format=json |
+            ConvertFrom-Json |
+            Where-Object { $_.reason -eq 'compiler-artifact' -and $_.target.name -eq 'gvmp-launcher' -and $_.profile.test -and $_.executable })
+          if ($LASTEXITCODE -ne 0 -or $tests.Count -ne 1) { throw 'Expected one launcher test executable' }
+          Copy-Item -LiteralPath $tests[0].executable -Destination verify-launcher.exe
+      - uses: actions/upload-artifact@v4
+        if: github.ref_type == 'tag'
+        with:
+          name: windows-verifier
+          path: verify-launcher.exe
+          if-no-files-found: error
+          retention-days: 7
+          overwrite: true

@@ -1,0 +1,228 @@
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use gvmp_launcher_core::selfupdate;
+use serde::Serialize;
+use tauri::{AppHandle, Emitter, Manager};
+use tauri_plugin_updater::UpdaterExt;
+use tokio::time::timeout;
+
+use crate::Shared;
+
+const EVENT: &str = "update-status";
+const CHECK_TIMEOUT: Duration = Duration::from_secs(10);
+const DOWNLOAD_TIMEOUT: Duration = Duration::from_secs(45);
+const CLEANUP_ATTEMPTS: u32 = 40;
+const CLEANUP_INTERVAL: Duration = Duration::from_millis(500);
+
+static SWAPPING: Mutex<bool> = Mutex::new(false);
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(tag = "phase", rename_all = "snake_case")]
+enum UpdateStatus {
+    Available { version: String },
+    Downloading { received: u64, total: Option<u64> },
+    Installing,
+    CheckFailed,
+    DownloadFailed,
+    Failed,
+}
+
+enum Outcome {
+    Unchanged,
+    Replaced,
+    CheckFailed,
+    DownloadFailed,
+    Failed,
+}
+
+fn remove_previous_version() {
+    let Ok(exe) = tauri::utils::platform::current_exe() else {
+        return;
+    };
+    std::thread::spawn(move || {
+        for _ in 0..CLEANUP_ATTEMPTS {
+            {
+                let swapping = SWAPPING.lock().unwrap();
+                if *swapping || selfupdate::cleanup(&exe) {
+                    return;
+                }
+            }
+            std::thread::sleep(CLEANUP_INTERVAL);
+        }
+    });
+}
+
+fn busy(app: &AppHandle) -> bool {
+    let state = app.state::<Shared>();
+    let installing = !state.installs.lock().unwrap().is_empty();
+    installing
+        || state.playing.load(Ordering::SeqCst)
+        || state.launch_generation.load(Ordering::SeqCst) != 0
+}
+
+async fn update(app: &AppHandle) -> Outcome {
+    if cfg!(debug_assertions) {
+        return Outcome::Unchanged;
+    }
+    remove_previous_version();
+    let Ok(updater) = app.updater() else {
+        return Outcome::CheckFailed;
+    };
+    let update = match timeout(CHECK_TIMEOUT, updater.check()).await {
+        Ok(Ok(Some(update))) => update,
+        Ok(Ok(None)) => return Outcome::Unchanged,
+        _ => return Outcome::CheckFailed,
+    };
+    if busy(app) {
+        return Outcome::Unchanged;
+    }
+    let state = app.state::<Shared>();
+    let Some(url) = state.config.launcher_download(&update.version) else {
+        return Outcome::CheckFailed;
+    };
+    if update.download_url.as_str() != url {
+        return Outcome::CheckFailed;
+    }
+    let _ = app.emit(
+        EVENT,
+        UpdateStatus::Available {
+            version: update.version.clone(),
+        },
+    );
+    let received = Arc::new(AtomicU64::new(0));
+    let progress_app = app.clone();
+    let install_app = app.clone();
+    let download = update.download(
+        move |chunk, total| {
+            let received = received.fetch_add(chunk as u64, Ordering::SeqCst) + chunk as u64;
+            let _ = progress_app.emit(EVENT, UpdateStatus::Downloading { received, total });
+        },
+        move || {
+            let _ = install_app.emit(EVENT, UpdateStatus::Installing);
+        },
+    );
+    let Ok(Ok(bytes)) = timeout(DOWNLOAD_TIMEOUT, download).await else {
+        return Outcome::DownloadFailed;
+    };
+    let _ = state.update_download.set(url);
+    if busy(app) {
+        return Outcome::Failed;
+    }
+    let Ok(exe) = tauri::process::current_binary(&app.env()) else {
+        return Outcome::Failed;
+    };
+    let replaced = tauri::async_runtime::spawn_blocking(move || {
+        *SWAPPING.lock().unwrap() = true;
+        selfupdate::replace(&exe, &bytes)
+    })
+    .await;
+    match replaced {
+        Ok(Ok(())) => Outcome::Replaced,
+        _ => Outcome::Failed,
+    }
+}
+
+pub fn spawn(app: AppHandle) {
+    tauri::async_runtime::spawn(async move {
+        match update(&app).await {
+            Outcome::Replaced => app.restart(),
+            Outcome::CheckFailed => {
+                let _ = app.emit(EVENT, UpdateStatus::CheckFailed);
+            }
+            Outcome::DownloadFailed => {
+                let _ = app.emit(EVENT, UpdateStatus::DownloadFailed);
+            }
+            Outcome::Failed => {
+                let _ = app.emit(EVENT, UpdateStatus::Failed);
+            }
+            Outcome::Unchanged => {}
+        }
+        app.state::<Shared>()
+            .update_settled
+            .store(true, Ordering::SeqCst);
+    });
+}
+
+#[cfg(test)]
+mod tests {
+    use std::{fs, path::Path};
+
+    use tauri_plugin_updater::{RemoteRelease, UpdaterExt};
+
+    use super::UpdateStatus;
+
+    const TARGET: &str = "windows-x86_64";
+    const MANIFEST: &str = r#"{
+  "version": "0.2.0",
+  "pub_date": "2026-12-08T04:14:10.542Z",
+  "platforms": {
+    "windows-x86_64": {
+      "signature": "c2lnbmF0dXJl",
+      "url": "https://cdn.gvmp.de/s/launcher/beta/0.2.0/GVMP-Launcher.exe"
+    }
+  }
+}"#;
+
+    #[test]
+    fn reads_the_release_manifest_of_the_bare_program() {
+        let release: RemoteRelease = serde_json::from_str(MANIFEST).unwrap();
+        assert_eq!(release.version.to_string(), "0.2.0");
+        assert_eq!(
+            release.download_url(TARGET).unwrap().as_str(),
+            gvmp_launcher_core::config::Config::embedded()
+                .launcher_download("0.2.0")
+                .unwrap()
+        );
+        assert_eq!(release.signature(TARGET).unwrap(), "c2lnbmF0dXJl");
+    }
+
+    #[test]
+    fn reports_check_and_install_failures_separately() {
+        assert_eq!(
+            serde_json::to_value(UpdateStatus::CheckFailed).unwrap(),
+            serde_json::json!({ "phase": "check_failed" })
+        );
+        assert_eq!(
+            serde_json::to_value(UpdateStatus::DownloadFailed).unwrap(),
+            serde_json::json!({ "phase": "download_failed" })
+        );
+        assert_eq!(
+            serde_json::to_value(UpdateStatus::Failed).unwrap(),
+            serde_json::json!({ "phase": "failed" })
+        );
+    }
+
+    #[test]
+    #[ignore = "requires the signed release artifacts"]
+    fn verifies_signed_release() {
+        let release = Path::new(env!("CARGO_MANIFEST_DIR")).join("../release");
+        let manifest = fs::read(release.join("latest.json")).unwrap();
+        let signature = fs::read_to_string(release.join("GVMP-Launcher.exe.sig")).unwrap();
+        let bytes = fs::read(release.join("GVMP-Launcher.exe")).unwrap();
+        let app = tauri::Builder::default()
+            .any_thread()
+            .plugin(tauri_plugin_updater::Builder::new().build())
+            .build(tauri::generate_context!())
+            .unwrap();
+        let updater = app
+            .updater_builder()
+            .version_comparator(|current, release| release.version == current)
+            .build()
+            .unwrap();
+        let update = updater
+            .restore_update(serde_json::from_slice(&manifest).unwrap())
+            .unwrap()
+            .expect("update manifest version must match the launcher");
+        assert_eq!(update.signature, signature.trim());
+        assert_eq!(
+            update.download_url.as_str(),
+            gvmp_launcher_core::config::Config::embedded()
+                .launcher_download(&update.version)
+                .unwrap()
+        );
+        assert!(super::selfupdate::is_windows_program(&bytes));
+        update.verify(&bytes).unwrap();
+    }
+}

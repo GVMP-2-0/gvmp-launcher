@@ -1,0 +1,44 @@
+# Release-Ablauf
+
+Der Launcher wird als einzelne Windows-x64-EXE verteilt. **Ein erfolgreicher Release-Workflow für einen Tag `vX.Y.Z` veröffentlicht die Version automatisch im Beta-Kanal.** Der GitHub-Entwurf dient als Archiv. Das Repository kann privat bleiben. Wer den CDN-Link kennt, kann die EXE ohne GitHub-Anmeldung herunterladen.
+
+## Vor dem ersten Release
+
+1. Hinterlege in den GitHub-Actions-Secrets des Repositorys den Upload-Schlüssel als `GVMP_API_KEY`. Er wird nur beim Upload an die GVMP-API benötigt. Beschränke das Erstellen von Release-Tags auf die Personen, die eine Version ausliefern dürfen.
+2. Hinterlege den zu `plugins.updater.pubkey` gehörenden privaten Update-Schlüssel als `TAURI_SIGNING_PRIVATE_KEY` und ggf. dessen Passwort als `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`. Bewahre den privaten Schlüssel außerhalb des Repositorys auf. Für eigene Ableger erzeuge ein eigenes Schlüsselpaar und ändere den öffentlichen Schlüssel vor der ersten Verteilung.
+3. Prüfe, welche Voice-Version verteilt werden soll. `voicePlugin.channel` wählt `stable` oder `beta`. Aktualisiere bei einem Plugin-Wechsel die Version, die SHA-256-Prüfsumme des Pakets und die Prüfsumme der enthaltenen `GVMP-Voice_win64.dll` anhand des freigegebenen Originalpakets. Gleiche die Tests der Release-Versionen mit den neuen Werten ab.
+4. Prüfe die [Hinweise zu Fremdanteilen](../THIRD_PARTY.md) und die Freigabe der mitgelieferten Medien für den jeweiligen Verteilungsweg.
+
+Die Tauri-Signatur dient der Prüfung von Launcher-Updates. Windows-Authenticode ist ein separater Schritt und derzeit nicht im Workflow eingerichtet. Wenn die EXE eine Windows-Signatur erhalten soll, signiere sie vor der Erstellung der Tauri-Signatur und der Prüfsumme. Jede spätere Änderung der EXE macht die erzeugten Release-Dateien inkonsistent.
+
+## Version erstellen
+
+- Für Folgeversionen erhöhe die Version in `Cargo.toml` unter `[workspace.package]` und in `package.json`. Aktualisiere beide Lockfiles. Prüfe mit `node scripts/check-version.mjs vX.Y.Z` die Versionen und CDN-Adressen. Ein Tag wie `v0.1.1` ergibt die Version `0.1.1` in URL, Manifest und Signatur.
+- Prüfe den Commit einschließlich der Dateien unter `.github/` und der eingebetteten Konfiguration. Führe den [Windows-Test](testing.md) mit dem Release-Kandidaten vor dem Tag-Push durch. Normale Commits und Pull Requests laden keine Version hoch.
+- Beim Push des Tags ruft [Release](../.github/workflows/release.yml) die [CI](../.github/workflows/ci.yml) auf. Nach erfolgreicher Prüfung baut der Windows-Job die EXE und signiert sie mit der App-Version. Er erzeugt das Manifest und prüft die fertige Datei mit dem im Launcher hinterlegten öffentlichen Schlüssel.
+
+Der Windows-Job archiviert `GVMP-Launcher.exe`, `GVMP-Launcher.exe.sig`, `latest.json` und `SHA256SUMS` als Workflow-Artefakt und GitHub-Entwurf. Anschließend prüft der Job `publish-beta` die Prüfsummen und sendet die drei Dateien in einem einzigen Multipart-POST an `https://api.gvmp.de/launcher/release/beta/{version}`. Der Header `gvmp-key` kommt aus dem Upload-Secret.
+
+| Feld | Datei |
+|---|---|
+| `file` | `GVMP-Launcher.exe` |
+| `signature` | `GVMP-Launcher.exe.sig` |
+| `manifest` | `latest.json` |
+
+Der Job erwartet HTTP 200 und gleicht `channel`, `version`, `url` und `manifest` mit dem vorgesehenen Release ab. Das [Manifest](https://cdn.gvmp.de/s/launcher/beta/latest.json) enthält für `windows-x86_64` die Signatur und den Download-Link `https://cdn.gvmp.de/s/launcher/beta/{version}/GVMP-Launcher.exe`. Der Kanal des Voice-Plugins ist unabhängig vom Launcher-Kanal.
+
+Bei fehlender Bestätigung prüfe zuerst das Manifest und die bereitgestellte EXE. Ein abgebrochener Request kann serverseitig bereits verarbeitet worden sein. Ist die Veröffentlichung ausgeblieben, kannst du den fehlgeschlagenen Job mit den bereits geprüften Dateien erneut starten, solange das Artefakt verfügbar ist.
+
+## Windows-Abnahme
+
+Die erste Version mit dem neuen CDN-Endpunkt muss einmal manuell verteilt werden. Frühere Builds mit GitHub-Endpunkt können den Wechsel bei privatem Repository nicht selbst erkennen. Teste danach mit zwei aufeinanderfolgenden Versionen im Beta-Kanal.
+
+1. Starte die ältere EXE in einem beschreibbaren Ordner. Prüfe den Versionswechsel, den automatischen Neustart, die gespeicherten Einstellungen und eine bereits erstellte Desktop-Verknüpfung.
+2. Prüfe die Fälle ohne Netzwerk und ohne Schreibrecht. Die vorhandene Version soll weiter starten. Prüfe außerdem, dass der Launcher eine Datei mit unpassender Signatur zurückweist.
+3. Rufe das Manifest und die verlinkte EXE ohne GitHub-Anmeldung ab. Vergleiche die SHA-256-Prüfsumme der EXE mit dem archivierten Wert. Prüfe nach dem Update mit einem weiteren Start, dass die Version nicht erneut angeboten wird.
+
+## Wiederherstellung
+
+Scheitert ein Update vor dem Ersetzen der EXE, bleibt die vorhandene Version erhalten. Falls die neue Oberfläche nicht startet, beende den Launcher und prüfe, ob die vorherige EXE mit der Endung `.old` noch vorhanden ist. Sichere die fehlerhafte EXE unter einem anderen Namen und stelle die vorherige Datei unter ihrem ursprünglichen Namen wieder her.
+
+Für eine Korrektur an bereits ausgelieferten Versionen erstelle einen neuen Release mit höherer Versionsnummer und neuer Signatur. Ersetze keine bereits veröffentlichten Dateien eines Tags.

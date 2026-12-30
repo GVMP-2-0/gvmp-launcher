@@ -1,0 +1,84 @@
+{
+  "server": {
+    "name": "GVMP",
+    "connectUri": "fivem://connect/gig.gvmp.de",
+    "connectRetries": 2,
+    "preconnectEndpoint": "gig.gvmp.de:30120",
+    "busyMarkers": [
+      "The server is starting up",
+      "Server-Neustart",
+      "Failed to fetch server variables",
+      "Failed to connect to server"
+    ],
+    "restartMarkers": ["Server shutting down", "Server-Neustart"],
+    "discordRejectionMarker": "Bitte verknüpfe deinen Discord-Account mit FiveM",
+    "rejoinSpreadSeconds": 30
+  },
+  "teamspeak": {
+    "serverUri": "ts3server://voice.gvmp.de",
+    "voicePort": 15340,
+    "identityPath": "/teamspeak-id"
+  },
+  "allowedHosts": [
+    "runtime.fivem.net",
+    "content.cfx.re",
+    "files.teamspeak-services.com",
+    "discord.com",
+    "*.discordapp.net",
+    "cdn128.gvmp.de",
+    "cdn.gvmp.de",
+    "go.microsoft.com",
+    "*.dl.delivery.mp.microsoft.com"
+  ],
+  "discordApplicationId": "1264175887453257748",
+  "fivem": {
+    "url": "https://runtime.fivem.net/client/FiveM.exe",
+    "fileName": "FiveM.exe",
+    "publishers": ["Rockstar Games, Inc."]
+  },
+  "teamspeakClient": {
+    "url": "https://files.teamspeak-services.com/releases/client/3.6.2/TeamSpeak3-Client-win64-3.6.2.exe",
+    "fileName": "TeamSpeak3-Client-win64-3.6.2.exe",
+    "publishers": ["TeamSpeak Systems GmbH"]
+  },
+  "discord": {
+    "url": "https://discord.com/api/downloads/distributions/app/installers/latest?channel=stable&platform=win&arch=x64",
+    "fileName": "DiscordSetup.exe",
+    "publishers": ["Discord Inc."]
+  },
+  "webviewRuntime": {
+    "url": "https://go.microsoft.com/fwlink/p/?LinkId=2124703",
+    "fileName": "MicrosoftEdgeWebview2Setup.exe",
+    "publishers": ["Microsoft Corporation"]
+  },
+  "voicePlugin": {
+    "channel": "beta",
+    "stable": {
+      "version": "1.2.5",
+      "sha256": "fe9ca378ed7edf6ad08a701c7919293c1ab8865e1d0e0356b2024bfed0fcccea",
+      "dllSha256": "dcf6af7b43f35979e2694a3de3c8f726ea3488af9381d2982fb37ecc5d8c271e"
+    },
+    "beta": {
+      "version": "1.2.6-beta-8",
+      "sha256": "4901bcbb4fa0f677a938a9f21d63bfac783c33917d81eed0e22d50759f4aa9b6",
+      "dllSha256": "65b21152e9e6d63e45786099b04df4e62713e3df604f29066925311a8d8f5c60"
+    },
+    "packageUrl": "https://cdn128.gvmp.de/assets/ts-plugin/GVMP-Voice-{version}.ts3_plugin",
+    "fileName": "GVMP-Voice-{version}.ts3_plugin",
+    "dllName": "GVMP-Voice_win64.dll"
+  },
+  "gta": {
+    "steamAppId": "271590",
+    "steamEnhancedAppId": "3240220",
+    "steamInstallUri": "steam://install/271590",
+    "epicUri": "com.epicgames.launcher://store/p/grand-theft-auto-v"
+  },
+  "links": {
+    "website": "https://gvmp.de",
+    "discord": "https://discord.gg/gvmp",
+    "help": "https://gvmp.de/troubleshooting",
+    "ticket": "https://gvmp.de/ticket",
+    "connections": "https://gvmp.de/user/profile?tab=verbindungen",
+    "download": "https://cdn.gvmp.de/s/launcher/beta/{version}/GVMP-Launcher.exe"
+  }
+}

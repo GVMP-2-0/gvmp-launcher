@@ -1,0 +1,97 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: launcher-release-beta
+  cancel-in-progress: false
+
+jobs:
+  checks:
+    uses: ./.github/workflows/ci.yml
+
+  windows:
+    needs: checks
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: node scripts/check-version.mjs "$TAG"
+        shell: bash
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: npm ci
+      - run: npm run build
+      - run: cargo build --locked --release -p gvmp-launcher --features custom-protocol
+      - name: Sign the program and describe the update
+        shell: bash
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          test -n "$TAURI_SIGNING_PRIVATE_KEY" || { echo "Missing updater signing key" >&2; exit 1; }
+          mkdir release
+          cp target/release/gvmp-launcher.exe release/GVMP-Launcher.exe
+          npm run tauri -- signer sign --app-version "${TAG#v}" release/GVMP-Launcher.exe
+      - name: Verify the update against the launcher's public key
+        shell: bash
+        run: |
+          node scripts/update-manifest.mjs "$TAG" release/GVMP-Launcher.exe.sig release/latest.json
+          cargo test --locked -p gvmp-launcher -- --ignored --exact updater::tests::verifies_signed_release
+          cd release
+          sha256sum GVMP-Launcher.exe GVMP-Launcher.exe.sig latest.json > SHA256SUMS
+      - name: Save verified files for the beta upload
+        uses: actions/upload-artifact@v4
+        with:
+          name: verified-${{ github.ref_name }}
+          path: release/
+          if-no-files-found: error
+          overwrite: true
+      - name: Create the release draft
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "$TAG" \
+            release/GVMP-Launcher.exe release/GVMP-Launcher.exe.sig release/latest.json release/SHA256SUMS \
+            --verify-tag --draft \
+            --title "GVMP Launcher $TAG" \
+            --notes-file .github/release-notes.md
+
+  publish-beta:
+    needs: windows
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          name: verified-${{ github.ref_name }}
+          path: release
+      - name: Check release files
+        run: |
+          node scripts/check-version.mjs "$GITHUB_REF_NAME"
+          cd release
+          sha256sum --check SHA256SUMS
+      - name: Upload launcher to the GVMP beta channel
+        env:
+          GVMP_API_KEY: ${{ secrets.GVMP_API_KEY }}
+        run: node scripts/upload-release.mjs "$GITHUB_REF_NAME"

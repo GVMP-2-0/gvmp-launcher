@@ -288,7 +288,7 @@ mod tests {
         let mut config = Config::embedded();
         assert_eq!(
             config.launcher_download("0.1.1").as_deref(),
-            Some("https://cdn.gvmp.de/s/launcher/beta/0.1.1/GVMP-Launcher.exe")
+            Some("https://cdn.gvmp.de/s/live/launcher/beta/0.1.1/GVMP-Launcher.exe")
         );
         for invalid in [
             "",

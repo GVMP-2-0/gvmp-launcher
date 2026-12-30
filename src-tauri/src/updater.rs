@@ -160,7 +160,7 @@ mod tests {
   "platforms": {
     "windows-x86_64": {
       "signature": "c2lnbmF0dXJl",
-      "url": "https://cdn.gvmp.de/s/launcher/beta/0.2.0/GVMP-Launcher.exe"
+      "url": "https://cdn.gvmp.de/s/live/launcher/beta/0.2.0/GVMP-Launcher.exe"
     }
   }
 }"#;

@@ -1,7 +1,7 @@
 export const channel = "beta";
 export const assetName = "GVMP-Launcher.exe";
 export const platform = "windows-x86_64";
-const cdn = `https://cdn.gvmp.de/s/launcher/${channel}`;
+const cdn = `https://cdn.gvmp.de/s/live/launcher/${channel}`;
 export const manifestUrl = `${cdn}/latest.json`;
 export const downloadTemplate = `${cdn}/{version}/${assetName}`;
 

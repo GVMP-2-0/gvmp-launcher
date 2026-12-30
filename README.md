@@ -43,7 +43,7 @@ Unter **Einstellungen → Diagnose kopieren** kannst du einen Bericht für den [
 ## Downloads und Updates
 
 - Die Installer kommen über HTTPS von den in [launcher.config.json](launcher.config.json) zugelassenen Hosts. Der Launcher prüft die Windows-Signatur und den Herausgeber von FiveM, TeamSpeak, Discord und WebView2. Das Voice-Paket muss der hinterlegten SHA-256-Prüfsumme entsprechen.
-- Der Launcher prüft beim Start das [Beta-Manifest auf dem GVMP-CDN](https://cdn.gvmp.de/s/launcher/beta/latest.json). Dafür brauchst du keinen GitHub-Zugang. Er lädt die EXE der angebotenen Version und prüft die an die Version gebundene Signatur. Wenn die Prüfung fehlschlägt, bleibt die installierte Version nutzbar.
+- Der Launcher prüft beim Start das [Beta-Manifest auf dem GVMP-CDN](https://cdn.gvmp.de/s/live/launcher/beta/latest.json). Dafür brauchst du keinen GitHub-Zugang. Er lädt die EXE der angebotenen Version und prüft die an die Version gebundene Signatur. Wenn die Prüfung fehlschlägt, bleibt die installierte Version nutzbar.
 - Nach dem Dateitausch bleibt die vorherige EXE als `.old` erhalten, bis die neue Oberfläche startet. Falls der neue Launcher nicht startet, kannst du nach Beenden aller Launcher-Prozesse die alte Datei wiederherstellen, sofern sie noch vorhanden ist.
 
 ## Entwicklung

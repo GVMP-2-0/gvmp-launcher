@@ -5,8 +5,8 @@ import { createManifest, releaseForTag, uploadRelease } from "../scripts/release
 const expected = {
   channel: "beta",
   version: "0.1.1",
-  url: "https://cdn.gvmp.de/s/launcher/beta/0.1.1/GVMP-Launcher.exe",
-  manifest: "https://cdn.gvmp.de/s/launcher/beta/latest.json",
+  url: "https://cdn.gvmp.de/s/live/launcher/beta/0.1.1/GVMP-Launcher.exe",
+  manifest: "https://cdn.gvmp.de/s/live/launcher/beta/latest.json",
 };
 
 function fixture() {
@@ -23,7 +23,7 @@ test("the manifest uses the numeric version, the versioned CDN binary and the de
   assert.deepEqual(manifest.platforms, {
     "windows-x86_64": {
       signature: "c2lnbmF0dXJl",
-      url: "https://cdn.gvmp.de/s/launcher/beta/12.34.56/GVMP-Launcher.exe",
+      url: "https://cdn.gvmp.de/s/live/launcher/beta/12.34.56/GVMP-Launcher.exe",
     },
   });
   assert.equal(releaseForTag("v12.34.56").upload, "https://api.gvmp.de/launcher/release/beta/12.34.56");
@@ -64,6 +64,7 @@ test("invalid inputs never start an upload", async () => {
   for (const override of [
     { file: Buffer.alloc(0) },
     { signature: Buffer.from("other") },
+    { manifest: Buffer.from(fixture().manifest.toString().replace("/live/", "/")) },
     { manifest: Buffer.from(fixture().manifest.toString().replace("/beta/", "/stable/")) },
   ]) {
     await assert.rejects(uploadRelease("v0.1.1", { ...fixture(), ...override }, "test-only", send), /do not match/);

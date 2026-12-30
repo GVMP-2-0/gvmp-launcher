@@ -13,7 +13,7 @@ Die Tauri-Signatur dient der Prüfung von Launcher-Updates. Windows-Authenticode
 
 ## Version erstellen
 
-- Für Folgeversionen erhöhe die Version in `Cargo.toml` unter `[workspace.package]` und in `package.json`. Aktualisiere beide Lockfiles. Prüfe mit `node scripts/check-version.mjs vX.Y.Z` die Versionen und CDN-Adressen. Ein Tag wie `v0.1.2` ergibt die Version `0.1.2` in URL, Manifest und Signatur.
+- Für Folgeversionen erhöhe die Version in `Cargo.toml` unter `[workspace.package]` und in `package.json`. Aktualisiere beide Lockfiles. Prüfe mit `node scripts/check-version.mjs vX.Y.Z` die Versionen und CDN-Adressen. Ein Tag wie `v0.1.3` ergibt die Version `0.1.3` in URL, Manifest und Signatur.
 - Prüfe den Commit einschließlich der Dateien unter `.github/` und der eingebetteten Konfiguration. Führe den [Windows-Test](testing.md) mit dem Release-Kandidaten vor dem Tag-Push durch. Normale Commits und Pull Requests laden keine Version hoch.
 
 Erstelle den signierten Tag auf dem geprüften Commit, sobald die CI auf `main` erfolgreich war. Der letzte Befehl startet die Veröffentlichung im Beta-Kanal.
@@ -37,13 +37,15 @@ Der Windows-Job archiviert `GVMP-Launcher.exe`, `GVMP-Launcher.exe.sig`, `latest
 | `signature` | `GVMP-Launcher.exe.sig` |
 | `manifest` | `latest.json` |
 
-Der Job erwartet HTTP 200 und gleicht `channel`, `version`, `url` und `manifest` mit dem vorgesehenen Release ab. Das [Manifest](https://cdn.gvmp.de/s/launcher/beta/latest.json) enthält für `windows-x86_64` die Signatur und den Download-Link `https://cdn.gvmp.de/s/launcher/beta/{version}/GVMP-Launcher.exe`. Der Kanal des Voice-Plugins ist unabhängig vom Launcher-Kanal.
+Der Job erwartet HTTP 200 und gleicht `channel`, `version`, `url` und `manifest` mit dem vorgesehenen Release ab. Das [Beta-Manifest](https://cdn.gvmp.de/s/live/launcher/beta/latest.json) enthält für `windows-x86_64` die Signatur und den Download-Link `https://cdn.gvmp.de/s/live/launcher/beta/{version}/GVMP-Launcher.exe`. Der API-Pfad für den Upload bleibt unverändert.
+
+Der Workflow veröffentlicht ausschließlich im Beta-Kanal. Für [Stable](https://cdn.gvmp.de/s/live/launcher/stable/latest.json) gilt dasselbe URL-Schema mit `stable` anstelle von `beta`. Der Kanal des Voice-Plugins ist unabhängig vom Launcher-Kanal.
 
 Bei fehlender Bestätigung prüfe zuerst das Manifest und die bereitgestellte EXE. Ein abgebrochener Request kann serverseitig bereits verarbeitet worden sein. Ist die Veröffentlichung ausgeblieben, kannst du den fehlgeschlagenen Job mit den bereits geprüften Dateien erneut starten, solange das Artefakt verfügbar ist.
 
 ## Windows-Abnahme
 
-Die erste Version mit dem neuen CDN-Endpunkt muss einmal manuell verteilt werden. Frühere Builds mit GitHub-Endpunkt können den Wechsel bei privatem Repository nicht selbst erkennen. Teste danach mit zwei aufeinanderfolgenden Versionen im Beta-Kanal.
+Verteile 0.1.3 oder eine neuere Version einmal manuell an Tester mit 0.1.2 oder älter. Diese Builds verwenden einen früheren Update-Endpunkt. Ein Redirect des Manifests allein reicht für 0.1.2 nicht aus, da der Launcher auch die EXE-Adresse mit seiner eingebetteten Vorlage vergleicht. Teste danach mit zwei aufeinanderfolgenden Versionen im Beta-Kanal.
 
 1. Starte die ältere EXE in einem beschreibbaren Ordner. Prüfe den Versionswechsel, den automatischen Neustart, die gespeicherten Einstellungen und eine bereits erstellte Desktop-Verknüpfung.
 2. Prüfe die Fälle ohne Netzwerk und ohne Schreibrecht. Die vorhandene Version soll weiter starten. Prüfe außerdem, dass der Launcher eine Datei mit unpassender Signatur zurückweist.

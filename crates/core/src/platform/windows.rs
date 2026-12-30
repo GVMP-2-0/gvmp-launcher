@@ -8,6 +8,7 @@ use std::ptr::{null, null_mut};
 use std::time::{Duration, Instant};
 
 use windows::core::{Interface, HSTRING};
+use windows::Win32::Storage::FileSystem::GetLongPathNameW;
 use windows::Win32::System::Com::{
     CoCreateInstance, CoInitializeEx, CoTaskMemFree, CoUninitialize, IPersistFile,
     CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED,
@@ -221,6 +222,28 @@ fn image_path(process: HANDLE) -> Option<String> {
     }
 }
 
+fn long_path_name(path: &str) -> Option<String> {
+    if path.contains('\0') {
+        return None;
+    }
+    let mut buffer = [0u16; IMAGE_PATH_UNITS];
+    let len = unsafe { GetLongPathNameW(&HSTRING::from(path), Some(&mut buffer)) } as usize;
+    if len == 0 || len >= buffer.len() {
+        return None;
+    }
+    String::from_utf16(&buffer[..len]).ok()
+}
+
+fn matches_fivem_image(path: &str, dir: &str) -> bool {
+    if is_fivem_process(path, dir) {
+        return true;
+    }
+    let (Some(path), Some(dir)) = (long_path_name(path), long_path_name(dir)) else {
+        return false;
+    };
+    is_fivem_process(&path, &dir)
+}
+
 fn visit_fivem_processes(dir: &str, access: u32, mut visit: impl FnMut(u32, HANDLE)) {
     unsafe {
         let own = GetCurrentProcessId();
@@ -240,7 +263,7 @@ fn visit_fivem_processes(dir: &str, access: u32, mut visit: impl FnMut(u32, HAND
             {
                 let process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION | access, 0, id);
                 if !process.is_null() {
-                    if image_path(process).is_some_and(|path| is_fivem_process(&path, dir)) {
+                    if image_path(process).is_some_and(|path| matches_fivem_image(&path, dir)) {
                         visit(id, process);
                     }
                     CloseHandle(process);
@@ -547,6 +570,7 @@ impl Platform for WindowsPlatform {
 mod tests {
     use std::os::windows::io::FromRawHandle;
 
+    use windows::Win32::Storage::FileSystem::GetShortPathNameW;
     use windows_sys::Win32::Storage::FileSystem::PIPE_ACCESS_DUPLEX;
     use windows_sys::Win32::System::Pipes::{
         ConnectNamedPipe, CreateNamedPipeW, PIPE_TYPE_BYTE, PIPE_WAIT,
@@ -719,6 +743,24 @@ mod tests {
         winpath::normalize(text.strip_prefix("\\\\?\\").unwrap_or(&text))
     }
 
+    fn short_path(path: &str) -> String {
+        let mut buffer = [0u16; IMAGE_PATH_UNITS];
+        let len = unsafe { GetShortPathNameW(&HSTRING::from(path), Some(&mut buffer)) } as usize;
+        assert!(len > 0 && len < buffer.len());
+        String::from_utf16(&buffer[..len]).unwrap()
+    }
+
+    struct Sleeper {
+        child: std::process::Child,
+    }
+
+    impl Drop for Sleeper {
+        fn drop(&mut self) {
+            let _ = self.child.kill();
+            let _ = self.child.wait();
+        }
+    }
+
     #[test]
     fn ends_only_fivem_and_leaves_other_apps_in_its_folder_running() {
         let base = std::env::temp_dir().join(unique("processes"));
@@ -728,14 +770,14 @@ mod tests {
         let spawn = |name| {
             let exe = inside.join(name);
             std::fs::copy(std::env::current_exe().unwrap(), &exe).unwrap();
-            std::process::Command::new(&exe)
+            let child = std::process::Command::new(&exe)
                 .args(["--exact", "platform::windows::tests::sleeper", "--ignored"])
                 .stdout(std::process::Stdio::null())
-                .stderr(std::process::Stdio::null())
                 .spawn()
-                .unwrap()
+                .unwrap();
+            Sleeper { child }
         };
-        let mut child = spawn("FiveM_b3889_GTAProcess.exe");
+        let mut game = spawn("FiveM_b3889_GTAProcess.exe");
         let mut unrelated = spawn("FiveM_Unrelated.exe");
 
         let platform = WindowsPlatform::new();
@@ -743,9 +785,16 @@ mod tests {
         let other = long_path(&base.join("Other"));
         let deadline = Instant::now() + Duration::from_secs(10);
         while platform.processes_in(&folder) == 0 && Instant::now() < deadline {
+            assert_eq!(game.child.try_wait().unwrap(), None, "game helper exited");
             std::thread::sleep(Duration::from_millis(50));
         }
-        assert_eq!(platform.processes_in(&folder), 1);
+        assert_eq!(
+            platform.processes_in(&folder),
+            1,
+            "expected one game in {folder}, got image {:?}",
+            image_path(game.child.as_raw_handle())
+        );
+        assert_eq!(platform.processes_in(&short_path(&folder)), 1);
         assert_eq!(platform.processes_in(&other), 0);
 
         platform.terminate_in(&other);
@@ -754,12 +803,11 @@ mod tests {
         assert_eq!(platform.processes_in(&folder), 1);
 
         platform.terminate_in(&folder);
-        let status = child.wait().unwrap();
+        let status = game.child.wait().unwrap();
         assert_eq!(status.code(), Some(1));
         assert_eq!(platform.processes_in(&folder), 0);
-        assert!(unrelated.try_wait().unwrap().is_none());
-        unrelated.kill().unwrap();
-        unrelated.wait().unwrap();
+        assert!(unrelated.child.try_wait().unwrap().is_none());
+        drop(unrelated);
         let _ = std::fs::remove_dir_all(&base);
     }
 }

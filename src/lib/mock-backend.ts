@@ -1,4 +1,5 @@
 import { version } from "../../package.json";
+import { voicePlugin } from "../../launcher.config.json";
 import type { Backend, Unsubscribe } from "./backend";
 import type {
   Action,
@@ -19,6 +20,7 @@ import type {
 type Listener<T> = (payload: T) => void;
 
 const megabyte = 1024 * 1024;
+const voiceTarget = voicePlugin.channel === "beta" ? voicePlugin.beta.version : voicePlugin.stable.version;
 const order: ComponentId[] = ["gta", "fivem", "teamspeak", "voice_plugin", "discord"];
 
 const readyDetail: Record<ComponentId, string> = {
@@ -33,13 +35,13 @@ const downloadSize: Record<ComponentId, number> = {
   gta: 0,
   fivem: 5 * megabyte,
   teamspeak: 113 * megabyte,
-  voice_plugin: 0.4 * megabyte,
+  voice_plugin: 649176,
   discord: 160 * megabyte,
 };
 
 function ready(id: ComponentId): ComponentState {
   const state: ComponentState = { id, status: "ready", reason: null, detail: readyDetail[id], actions: [] };
-  if (id === "voice_plugin") state.voice_version = { installed: "1.2.6-beta-8", target: "1.2.6-beta-8" };
+  if (id === "voice_plugin") state.voice_version = { installed: voiceTarget, target: voiceTarget };
   return state;
 }
 
@@ -100,7 +102,7 @@ function scenario(name: string | null): Scenario {
       components.voice_plugin = {
         ...ready("voice_plugin"),
         reason: unknown ? "voice_version_unknown" : "voice_update_available",
-        voice_version: { installed: unknown ? null : "1.2.5", target: "1.2.6-beta-8" },
+        voice_version: { installed: unknown ? null : "1.2.6-beta-8", target: voiceTarget },
         actions: ["install"],
       };
       return { components };

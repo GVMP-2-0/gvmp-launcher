@@ -6,16 +6,28 @@ Der Launcher wird als einzelne Windows-x64-EXE verteilt. **Ein erfolgreicher Rel
 
 1. Hinterlege in den GitHub-Actions-Secrets des Repositorys den Upload-Schlüssel als `GVMP_API_KEY`. Er wird nur beim Upload an die GVMP-API benötigt. Beschränke das Erstellen von Release-Tags auf die Personen, die eine Version ausliefern dürfen.
 2. Hinterlege den zu `plugins.updater.pubkey` gehörenden privaten Update-Schlüssel als `TAURI_SIGNING_PRIVATE_KEY` und ggf. dessen Passwort als `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`. Bewahre den privaten Schlüssel außerhalb des Repositorys auf. Für eigene Ableger erzeuge ein eigenes Schlüsselpaar und ändere den öffentlichen Schlüssel vor der ersten Verteilung.
-3. Prüfe, welche Voice-Version verteilt werden soll. `voicePlugin.channel` wählt `stable` oder `beta`. Aktualisiere bei einem Plugin-Wechsel die Version, die SHA-256-Prüfsumme des Pakets und die Prüfsumme der enthaltenen `GVMP-Voice_win64.dll` anhand des freigegebenen Originalpakets. Gleiche die Tests der Release-Versionen mit den neuen Werten ab.
+3. Prüfe, welche Voice-Version verteilt werden soll. `voicePlugin.channel` wählt `stable` oder `beta`. Verschiebe ersetzte Einträge nach `voicePlugin.previous`, damit der Launcher ältere Installationen weiterhin erkennt. Aktualisiere die Version, die SHA-256-Prüfsumme des Pakets und die Prüfsumme der enthaltenen `GVMP-Voice_win64.dll` anhand des freigegebenen Originalpakets. Gleiche die Tests der Release-Versionen mit den neuen Werten ab.
 4. Prüfe die [Hinweise zu Fremdanteilen](../THIRD_PARTY.md) und die Freigabe der mitgelieferten Medien für den jeweiligen Verteilungsweg.
 
 Die Tauri-Signatur dient der Prüfung von Launcher-Updates. Windows-Authenticode ist ein separater Schritt und derzeit nicht im Workflow eingerichtet. Wenn die EXE eine Windows-Signatur erhalten soll, signiere sie vor der Erstellung der Tauri-Signatur und der Prüfsumme. Jede spätere Änderung der EXE macht die erzeugten Release-Dateien inkonsistent.
 
 ## Version erstellen
 
-- Für Folgeversionen erhöhe die Version in `Cargo.toml` unter `[workspace.package]` und in `package.json`. Aktualisiere beide Lockfiles. Prüfe mit `node scripts/check-version.mjs vX.Y.Z` die Versionen und CDN-Adressen. Ein Tag wie `v0.1.1` ergibt die Version `0.1.1` in URL, Manifest und Signatur.
+- Für Folgeversionen erhöhe die Version in `Cargo.toml` unter `[workspace.package]` und in `package.json`. Aktualisiere beide Lockfiles. Prüfe mit `node scripts/check-version.mjs vX.Y.Z` die Versionen und CDN-Adressen. Ein Tag wie `v0.1.2` ergibt die Version `0.1.2` in URL, Manifest und Signatur.
 - Prüfe den Commit einschließlich der Dateien unter `.github/` und der eingebetteten Konfiguration. Führe den [Windows-Test](testing.md) mit dem Release-Kandidaten vor dem Tag-Push durch. Normale Commits und Pull Requests laden keine Version hoch.
-- Beim Push des Tags ruft [Release](../.github/workflows/release.yml) die [CI](../.github/workflows/ci.yml) auf. Nach erfolgreicher Prüfung baut der Windows-Job die EXE und signiert sie mit der App-Version. Er erzeugt das Manifest und prüft die fertige Datei mit dem im Launcher hinterlegten öffentlichen Schlüssel.
+
+Erstelle den signierten Tag auf dem geprüften Commit, sobald die CI auf `main` erfolgreich war. Der letzte Befehl startet die Veröffentlichung im Beta-Kanal.
+
+```sh
+version=$(node -p 'require("./package.json").version') &&
+node scripts/check-version.mjs "v$version" &&
+git tag -s "v$version" -m "GVMP Launcher $version" &&
+git push origin "refs/tags/v$version"
+```
+
+Beim Push des Tags startet [Release](../.github/workflows/release.yml) die [CI](../.github/workflows/ci.yml) und den Windows-Release-Build parallel. Erst wenn beide erfolgreich sind, signiert der Job `windows` die EXE mit der App-Version und erzeugt das Manifest. Das in der CI gebaute Testprogramm prüft die fertige Datei mit dem im Launcher hinterlegten öffentlichen Schlüssel.
+
+Die Zwischenstände `windows-unsigned` und `windows-verifier` werden sieben Tage lang aufbewahrt. Verwende für den Teamtest ausschließlich die geprüfte Version aus dem Beta-Kanal. Wenn eine Wiederholung nach Ablauf der Zwischenstände nötig ist, starte auch die zugehörigen Build-Jobs erneut.
 
 Der Windows-Job archiviert `GVMP-Launcher.exe`, `GVMP-Launcher.exe.sig`, `latest.json` und `SHA256SUMS` als Workflow-Artefakt und GitHub-Entwurf. Anschließend prüft der Job `publish-beta` die Prüfsummen und sendet die drei Dateien in einem einzigen Multipart-POST an `https://api.gvmp.de/launcher/release/beta/{version}`. Der Header `gvmp-key` kommt aus dem Upload-Secret.
 

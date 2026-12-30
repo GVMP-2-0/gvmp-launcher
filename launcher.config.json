@@ -52,17 +52,24 @@
     "publishers": ["Microsoft Corporation"]
   },
   "voicePlugin": {
-    "channel": "beta",
+    "channel": "stable",
     "stable": {
-      "version": "1.2.5",
-      "sha256": "fe9ca378ed7edf6ad08a701c7919293c1ab8865e1d0e0356b2024bfed0fcccea",
-      "dllSha256": "dcf6af7b43f35979e2694a3de3c8f726ea3488af9381d2982fb37ecc5d8c271e"
+      "version": "1.3.0",
+      "sha256": "bd99141695e3683dde647980a7cab9609c19424adc3f7961637e7bffa76f9e79",
+      "dllSha256": "a9f48f02efd68973b0da531e1a7361e4a264332388cbd9ccb4ccac6545c1dc70"
     },
     "beta": {
       "version": "1.2.6-beta-8",
       "sha256": "4901bcbb4fa0f677a938a9f21d63bfac783c33917d81eed0e22d50759f4aa9b6",
       "dllSha256": "65b21152e9e6d63e45786099b04df4e62713e3df604f29066925311a8d8f5c60"
     },
+    "previous": [
+      {
+        "version": "1.2.5",
+        "sha256": "fe9ca378ed7edf6ad08a701c7919293c1ab8865e1d0e0356b2024bfed0fcccea",
+        "dllSha256": "dcf6af7b43f35979e2694a3de3c8f726ea3488af9381d2982fb37ecc5d8c271e"
+      }
+    ],
     "packageUrl": "https://cdn128.gvmp.de/assets/ts-plugin/GVMP-Voice-{version}.ts3_plugin",
     "fileName": "GVMP-Voice-{version}.ts3_plugin",
     "dllName": "GVMP-Voice_win64.dll"

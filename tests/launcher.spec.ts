@@ -15,14 +15,15 @@ test("a failed Discord restart keeps the dialog open instead of sending a second
   await expect(page.getByTestId("discord-help-restart")).toBeEnabled();
 });
 
-test("an installed stable plugin stays playable and can be upgraded explicitly", async ({ page }) => {
+test("the previous beta stays playable and can be upgraded to the stable plugin", async ({ page }) => {
   await page.goto("/?scenario=voice-update");
   const card = page.getByTestId("card-voice_plugin");
-  await expect(card).toContainText("Version 1.2.5");
+  await expect(card).toContainText("Version 1.2.6-beta-8");
   await expect(page.getByTestId("play")).toBeEnabled();
   await page.getByRole("button", { name: "Aktualisieren" }).click();
   await expect(page.getByTestId("play")).toBeDisabled();
-  await expect(card).toContainText("Version 1.2.6-beta-8", { timeout: 10000 });
+  await expect(card).toContainText("Version 1.3.0", { timeout: 10000 });
+  await expect(card.getByRole("button", { name: "Aktualisieren" })).toHaveCount(0);
   await expect(page.getByTestId("play")).toBeEnabled();
 });
 

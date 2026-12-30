@@ -32,7 +32,7 @@ test("support text only includes status codes and version information", () => {
         { id: "gta", status: "ready", detail: privatePath },
         {
           id: "voice_plugin", status: "ready", reason: "voice_update_available",
-          voice_version: { installed: "1.2.5", target: "1.2.6-beta-8" },
+          voice_version: { installed: "1.2.6-beta-8", target: "1.3.0" },
         },
       ],
     },
@@ -47,6 +47,6 @@ test("support text only includes status codes and version information", () => {
     "close_on_play=false auto_rejoin=true",
     "update=check_failed session=other_error",
     "gta ready",
-    "voice_plugin ready voice_update_available installed=1.2.5 target=1.2.6-beta-8 error=installer_failed",
+    "voice_plugin ready voice_update_available installed=1.2.6-beta-8 target=1.3.0 error=installer_failed",
   ].join("\n"));
 });

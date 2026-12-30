@@ -260,27 +260,33 @@ mod tests {
     fn identifies_releases_without_blocking_older_builds_or_offering_a_downgrade() {
         use crate::config::VoiceChannel;
         let mut config = Config::embedded();
-        let stable = &config.voice_plugin.stable;
-        let beta = &config.voice_plugin.beta;
         let platform =
             || fixtures::with_voice_plugin(fixtures::with_teamspeak(FakePlatform::new()));
-        let old = platform().hash(&fixtures::voice_dll(), &stable.dll_sha256);
-        let recent = platform().hash(&fixtures::voice_dll(), &beta.dll_sha256.to_uppercase());
-        let teamspeak = teamspeak::detect(&old);
-        config.voice_plugin.channel = VoiceChannel::Beta;
-        let update = detect(&old, &config, &teamspeak).state();
-        assert!(update.is_ready());
-        assert_eq!(update.reason, Some(Reason::VoiceUpdateAvailable));
-        assert_eq!(update.actions, [Action::Install]);
-        let version = update.voice_version.unwrap();
-        assert_eq!(version.installed.as_deref(), Some(stable.version.as_str()));
-        assert_eq!(version.target, beta.version);
+        for release in [&config.voice_plugin.previous[0], &config.voice_plugin.beta] {
+            let old = platform().hash(&fixtures::voice_dll(), &release.dll_sha256);
+            let update = run(&old).state();
+            assert!(update.is_ready());
+            assert_eq!(update.reason, Some(Reason::VoiceUpdateAvailable));
+            assert_eq!(update.actions, [Action::Install]);
+            let version = update.voice_version.unwrap();
+            assert_eq!(version.installed.as_deref(), Some(release.version.as_str()));
+            assert_eq!(version.target, "1.3.0");
+        }
+        let recent = platform().hash(
+            &fixtures::voice_dll(),
+            &config.voice_plugin.stable.dll_sha256.to_uppercase(),
+        );
+        let teamspeak = teamspeak::detect(&recent);
         for channel in [VoiceChannel::Stable, VoiceChannel::Beta] {
             config.voice_plugin.channel = channel;
             let state = detect(&recent, &config, &teamspeak).state();
             assert!(state.is_ready());
             assert_eq!(state.reason, None);
             assert!(state.actions.is_empty());
+            assert_eq!(
+                state.voice_version.unwrap().installed.as_deref(),
+                Some("1.3.0")
+            );
         }
     }
 

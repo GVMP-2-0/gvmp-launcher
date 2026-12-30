@@ -64,6 +64,8 @@ pub struct VoicePluginConfig {
     pub channel: VoiceChannel,
     pub stable: VoiceRelease,
     pub beta: VoiceRelease,
+    #[serde(default)]
+    pub previous: Vec<VoiceRelease>,
     pub package_url: String,
     pub file_name: String,
     pub dll_name: String,
@@ -131,9 +133,12 @@ impl VoicePluginConfig {
         }
     }
 
+    fn releases(&self) -> impl Iterator<Item = &VoiceRelease> {
+        [&self.stable, &self.beta].into_iter().chain(&self.previous)
+    }
+
     pub fn identify(&self, hash: &str) -> Option<&VoiceRelease> {
-        [&self.stable, &self.beta]
-            .into_iter()
+        self.releases()
             .find(|release| release.is_valid() && release.dll_sha256.eq_ignore_ascii_case(hash))
     }
 }
@@ -263,8 +268,12 @@ mod tests {
         assert!(config.link(LinkKey::Download).is_none());
         assert!(config.links.connections.starts_with("https://"));
         let plugin = &config.voice_plugin;
-        for release in [&plugin.stable, &plugin.beta] {
+        for release in plugin.releases() {
             assert!(release.is_valid());
+            assert_eq!(
+                plugin.identify(&release.dll_sha256).unwrap().version,
+                release.version
+            );
             assert!(
                 config.is_url_allowed(&plugin.package_url.replace("{version}", &release.version))
             );

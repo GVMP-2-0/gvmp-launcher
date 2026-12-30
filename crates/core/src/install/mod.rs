@@ -637,7 +637,7 @@ mod tests {
         use crate::config::VoiceChannel;
         let mut config = Config::embedded();
         for (channel, version) in [
-            (VoiceChannel::Stable, "1.2.5"),
+            (VoiceChannel::Stable, "1.3.0"),
             (VoiceChannel::Beta, "1.2.6-beta-8"),
         ] {
             config.voice_plugin.channel = channel;
@@ -667,11 +667,10 @@ mod tests {
     #[test]
     fn refuses_unreadable_or_wrong_voice_hashes_and_removes_the_download() {
         let mut config = Config::embedded();
-        config.voice_plugin.channel = crate::config::VoiceChannel::Beta;
-        let package = format!("{DOWNLOADS}\\GVMP-Voice-1.2.6-beta-8.ts3_plugin");
+        let package = format!("{DOWNLOADS}\\GVMP-Voice-1.3.0.ts3_plugin");
         for platform in [
             FakePlatform::new(),
-            FakePlatform::new().hash(&package, &config.voice_plugin.stable.sha256),
+            FakePlatform::new().hash(&package, &config.voice_plugin.beta.sha256),
         ] {
             let platform = fixtures::with_teamspeak(platform);
             let (result, _) = execute_with(
@@ -683,7 +682,7 @@ mod tests {
             assert_eq!(result, Err(InstallError::ChecksumMismatch));
             assert_eq!(platform.calls(), vec![format!("remove:{package}")]);
         }
-        config.voice_plugin.beta.sha256.clear();
+        config.voice_plugin.stable.sha256.clear();
         let transport = FakeTransport::default();
         let platform = fixtures::with_teamspeak(FakePlatform::new());
         let (result, _) = execute_with(&config, &platform, &transport, ComponentId::VoicePlugin);
@@ -695,8 +694,10 @@ mod tests {
     fn never_reinstalls_or_downgrades_a_known_current_or_newer_plugin() {
         use crate::config::VoiceChannel;
         let mut config = Config::embedded();
-        let platform =
-            fixtures::complete().hash(&fixtures::voice_dll(), &config.voice_plugin.beta.dll_sha256);
+        let platform = fixtures::complete().hash(
+            &fixtures::voice_dll(),
+            &config.voice_plugin.stable.dll_sha256,
+        );
         let transport = FakeTransport::default();
         for channel in [VoiceChannel::Beta, VoiceChannel::Stable] {
             config.voice_plugin.channel = channel;

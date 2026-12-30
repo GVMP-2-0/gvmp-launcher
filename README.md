@@ -22,7 +22,7 @@ Du brauchst Windows 10 oder 11 auf einem x64-PC und **GTA V Legacy**. Bei einer 
 
 ## Voice und Konten
 
-Diese Testversion bietet **GVMP-Voice 1.2.6-beta-8** an. Eine vorhandene Version 1.2.5 bleibt spielbar. Die TeamSpeak-ID und die Prüfung der Serververbindung benötigen ein Plugin mit der lokalen ID-Abfrage. Die Unterstützung dafür beginnt bei 1.2.6-beta-2.
+Der Launcher bietet **GVMP-Voice 1.3.0** an. Hast du noch 1.2.5 oder 1.2.6-beta-8 installiert, kannst du über **Aktualisieren** wechseln. Der Spielstart bleibt möglich. Für die Anzeige der TeamSpeak-ID und die Prüfung der Serververbindung brauchst du die lokale ID-Abfrage, die ab 1.2.6-beta-2 verfügbar ist.
 
 Der Launcher erkennt die in der Konfiguration hinterlegten Originaldateien anhand ihrer SHA-256-Prüfsummen. Eine abweichende Datei wird als „Version unbekannt“ angezeigt. Du entscheidest selbst, ob du das angebotene Paket installierst. Starte TeamSpeak nach einem Plugin-Wechsel neu.
 

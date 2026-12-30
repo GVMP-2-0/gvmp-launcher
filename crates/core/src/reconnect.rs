@@ -474,6 +474,8 @@ fn rejoin(
     if let Some(endpoint) = endpoint {
         launch::preconnect_while(platform, endpoint, keep_going);
     }
+    check_active(keep_going)?;
+    launch::prepare_game(ctx, game_dir).map_err(|_| WatchOutcome::StartFailed)?;
     start_if_active(ctx, keep_going)
 }
 
@@ -890,6 +892,20 @@ mod tests {
         assert_eq!(reader.fresh_lines(), vec!["partial ü"]);
         reader.skip_to_end();
         assert!(reader.fresh_lines().is_empty());
+    }
+
+    #[test]
+    fn a_failed_settings_check_prevents_a_rejoin() {
+        let session = format!("{VARIABLES}{CONNECTED}");
+        let platform = playing()
+            .settings_unavailable()
+            .after_ms(2_000, Effect::Write(log(FIRST_LOG), session.clone()))
+            .after_ms(
+                6_000,
+                Effect::Write(log(FIRST_LOG), format!("{session}{RESTART_KICK}")),
+            );
+        assert_eq!(follow(&platform, &|| true).0, WatchOutcome::StartFailed);
+        assert!(!actions(&platform).iter().any(|call| call == GAME));
     }
 
     #[test]

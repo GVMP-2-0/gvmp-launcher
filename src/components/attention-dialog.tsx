@@ -1,3 +1,4 @@
+import { canIgnoreAttention } from "../lib/launcher";
 import { attentionTexts, dialogTexts } from "../lib/texts";
 import type { Attention } from "../lib/types";
 import { Button } from "./button";
@@ -22,9 +23,11 @@ export function AttentionDialog({ attention, onRetry, onIgnore, onCancel }: Atte
           <Button variant="ghost" onClick={onCancel}>
             {dialogTexts.cancel}
           </Button>
-          <Button data-testid="attention-ignore" onClick={onIgnore}>
-            {dialogTexts.connectAnyway}
-          </Button>
+          {canIgnoreAttention(attention) && (
+            <Button data-testid="attention-ignore" onClick={onIgnore}>
+              {dialogTexts.connectAnyway}
+            </Button>
+          )}
           <Button variant="primary" data-testid="attention-retry" onClick={onRetry}>
             {text.retry}
           </Button>

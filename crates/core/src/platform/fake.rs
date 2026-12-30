@@ -2,8 +2,8 @@ use std::collections::{HashMap, HashSet};
 use std::sync::Mutex;
 
 use super::{
-    is_fivem_process, Hive, KnownDir, LocalReply, PlainReply, PlainRequest, Platform,
-    PlatformError, Signature,
+    is_fivem_process, GameSettingsError, Hive, KnownDir, LocalReply, PlainReply, PlainRequest,
+    Platform, PlatformError, Signature,
 };
 use crate::winpath;
 
@@ -38,6 +38,7 @@ struct World {
     slept_ms: u64,
     scheduled: Vec<(u64, Effect)>,
     calls: Vec<String>,
+    game_settings: HashMap<String, HashMap<String, String>>,
 }
 
 impl World {
@@ -92,6 +93,7 @@ pub struct FakePlatform {
     survives_terminate: bool,
     no_desktop: bool,
     failing_shortcut: bool,
+    settings_unavailable: bool,
     pipe_replies: HashMap<String, Vec<u8>>,
     shell_effects: HashMap<String, Vec<Effect>>,
     uri_effects: HashMap<String, Vec<Effect>>,
@@ -112,6 +114,20 @@ impl FakePlatform {
 
     pub fn file(self, path: &str) -> Self {
         self.file_with(path, "")
+    }
+
+    pub fn settings_unavailable(mut self) -> Self {
+        self.settings_unavailable = true;
+        self
+    }
+
+    pub fn game_settings(&self, dir: &str) -> Option<HashMap<String, String>> {
+        self.world
+            .lock()
+            .unwrap()
+            .game_settings
+            .get(&key(dir))
+            .cloned()
     }
 
     pub fn file_with(self, path: &str, content: &str) -> Self {
@@ -430,6 +446,32 @@ impl Platform for FakePlatform {
             .iter()
             .filter(|process| is_fivem_process(process, dir))
             .count()
+    }
+
+    fn sync_game_settings(
+        &self,
+        dir: &str,
+        entries: &[(&str, String)],
+    ) -> Result<(), GameSettingsError> {
+        if self.settings_unavailable {
+            return Err(GameSettingsError::Unavailable);
+        }
+        let expected = entries
+            .iter()
+            .map(|(name, value)| (name.to_string(), value.clone()))
+            .collect();
+        if self.game_settings(dir).as_ref() == Some(&expected) {
+            return Ok(());
+        }
+        if self.processes_in(dir) != 0 {
+            return Err(GameSettingsError::Running);
+        }
+        self.world
+            .lock()
+            .unwrap()
+            .game_settings
+            .insert(key(dir), expected);
+        Ok(())
     }
 
     fn close_windows_in(&self, dir: &str) {

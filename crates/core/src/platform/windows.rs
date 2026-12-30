@@ -49,8 +49,9 @@ use winreg::enums::{HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, KEY_READ};
 use winreg::RegKey;
 
 use super::{
-    decode_text, is_fivem_process, local_get, plain_http, sha256_hex, shell_target_supported, Hive,
-    KnownDir, LocalReply, PlainReply, PlainRequest, Platform, PlatformError, Signature,
+    decode_text, is_fivem_process, local_get, plain_http, sha256_hex, shell_target_supported,
+    GameSettingsError, Hive, KnownDir, LocalReply, PlainReply, PlainRequest, Platform,
+    PlatformError, Signature,
 };
 use crate::winpath;
 
@@ -426,6 +427,15 @@ impl Platform for WindowsPlatform {
         let mut count = 0;
         visit_fivem_processes(dir, 0, |_, _| count += 1);
         count
+    }
+
+    fn sync_game_settings(
+        &self,
+        dir: &str,
+        entries: &[(&str, String)],
+    ) -> Result<(), GameSettingsError> {
+        let path = Path::new(dir).join("FiveM.app").join("CitizenFX.ini");
+        super::game_ini::synchronize(&path, entries, || self.processes_in(dir) != 0)
     }
 
     fn close_windows_in(&self, dir: &str) {

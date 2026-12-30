@@ -13,6 +13,10 @@ Verwende einen freigeschalteten Testzugang und einen Windows-PC mit GTA V Legacy
 | Test | Erwartetes Ergebnis |
 |---|---|
 | Bestehende Installation | Alle vorhandenen Komponenten werden erkannt. Für fehlende Komponenten werden passende Schritte angeboten. |
+| FiveM geschlossen | Klicke auf **Spielen**. FiveM sollte ohne zusätzlichen Neustart wegen Build, Pure Mode oder Speicherpools beitreten. Prüfe den Spawn und die Einträge in `FiveM.app\CitizenFX.ini`. |
+| FiveM läuft mit abweichenden Einstellungen | Die Sitzung bleibt offen und die Datei unverändert. Schließe FiveM selbst und klicke auf **Erneut prüfen**. |
+| Passende Einstellungen | Beim nächsten Start bleibt die Datei unverändert. Bei einem bereits gesetzten Pure Mode 2 bleibt dieser erhalten. |
+| Abweichende schreibgeschützte Datei im Testprofil | Eine Meldung erklärt, wie du den Schreibschutz prüfst. Der Launcher startet keine Verbindung. |
 | Geschlossenes Discord und TeamSpeak | Beide starten beim Klick auf **Spielen**. Discord fordert bei Bedarf zur Anmeldung auf. |
 | Plugin 1.2.5 oder 1.2.6-beta-8 | Der Launcher bietet ein Update auf 1.3.0 an. Der Spielstart bleibt möglich. |
 | Plugin 1.3.0 | Der Launcher erkennt die installierte Version und bietet kein weiteres Update an. Nach dem TeamSpeak-Neustart sind Verbindung und ID auf dem GVMP-TeamSpeak sichtbar. |

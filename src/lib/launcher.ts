@@ -1,4 +1,5 @@
 import type {
+  Attention,
   ComponentId,
   InstallFailure,
   LauncherState,
@@ -19,6 +20,10 @@ const connectionFailures: Partial<Record<SessionOutcome, string>> = {
 
 export function connectionFailure(outcome: SessionOutcome): string | null {
   return connectionFailures[outcome] ?? null;
+}
+
+export function canIgnoreAttention(attention: Attention): boolean {
+  return attention !== "fivem_restart_required" && attention !== "fivem_settings_failed";
 }
 
 export function isUpdating(update: UpdateStatus | null): boolean {

@@ -181,6 +181,24 @@ export interface AttentionText {
 }
 
 export const attentionTexts: Record<Attention, AttentionText> = {
+  fivem_restart_required: {
+    title: "FiveM muss neu gestartet werden",
+    body: "FiveM läuft bereits mit anderen Einstellungen. Die Einstellungen für GVMP werden erst beim nächsten Start wirksam.",
+    steps: [
+      "Beende FiveM über das Spielmenü und warte, bis es vollständig geschlossen ist.",
+      "Klicke auf „Erneut prüfen“. Der Launcher übernimmt die Einstellungen und startet FiveM.",
+    ],
+    retry: "Erneut prüfen",
+  },
+  fivem_settings_failed: {
+    title: "FiveM-Einstellungen nicht verfügbar",
+    body: "Der Launcher konnte die Datei FiveM.app\\CitizenFX.ini nicht prüfen oder sicher aktualisieren.",
+    steps: [
+      "Schließe FiveM und alle Programme, die die Datei geöffnet haben.",
+      "Prüfe deine Schreibrechte für den Ordner FiveM.app und den Schreibschutz der Datei.",
+    ],
+    retry: "Erneut prüfen",
+  },
   voice_inactive: {
     title: "Das Voice-Plugin antwortet nicht",
     body: "TeamSpeak läuft, aber GVMP-Voice ist dort nicht aktiv. Ohne das Plugin hört dich im Spiel niemand.",

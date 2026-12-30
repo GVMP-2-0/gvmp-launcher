@@ -4,6 +4,14 @@
     "connectUri": "fivem://connect/gig.gvmp.de",
     "connectRetries": 2,
     "preconnectEndpoint": "gig.gvmp.de:30120",
+    "clientSettings": {
+      "gameBuild": 3751,
+      "defaultBuild": 3889,
+      "pureLevel": 1,
+      "poolSizesIncrease": {
+        "FragmentStore": 30000
+      }
+    },
     "busyMarkers": [
       "The server is starting up",
       "Server-Neustart",

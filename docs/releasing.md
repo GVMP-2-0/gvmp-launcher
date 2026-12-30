@@ -13,6 +13,17 @@ Die Tauri-Signatur dient der Prüfung von Launcher-Updates. Windows-Authenticode
 
 ## Version erstellen
 
+Vergleiche bei Änderungen am FiveM-Server die Angaben in `server.clientSettings` in `launcher.config.json` mit den vom Serverteam bestätigten Werten aus `/info.json`. Der Launcher verwendet das eingebettete Profil. Für Änderungen ist ein neuer Build erforderlich.
+
+| FiveM-Server | Konfiguration im Launcher | Eintrag unter `[Game]` |
+|---|---|---|
+| `sv_enforceGameBuild` | `gameBuild` | `SavedBuildNumber` |
+| `sv_defaultGameBuild` | `defaultBuild` | `DefaultBuild` |
+| `sv_pureLevel` | `pureLevel` | `PureLevel` |
+| `sv_poolSizesIncrease` | `poolSizesIncrease` | `PoolSizesIncrease` |
+
+Übernimm alle vom Server angeforderten Pool-Erhöhungen als JSON-Objekt. FiveM vergleicht den gesamten Satz von Erhöhungen. Zusätzliche Pools aus einer früheren Sitzung würden einen weiteren Wechsel auslösen.
+
 Erhöhe die Version in `Cargo.toml` unter `[workspace.package]` und in `package.json`. Aktualisiere beide Lockfiles. Führe den [Windows-Test](testing.md) mit dem Release-Kandidaten durch. Merke auf `main` alle zum Release gehörenden Dateien mit `git add` vor und prüfe sie einschließlich der Workflows und der eingebetteten Konfiguration.
 
 Mit einem Befehl kannst du Commit und Tag signieren und gemeinsam an `origin` übertragen. Der Tag ergibt sich aus der Launcher-Version in `package.json`. Ersetze die Beispielnachricht durch eine Beschreibung der Änderung.

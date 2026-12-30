@@ -15,7 +15,7 @@ Du brauchst Windows 10 oder 11 auf einem x64-PC und **GTA V Legacy**. Bei einer 
 | Komponente | Was der Launcher prüft |
 |---|---|
 | GTA V Legacy | Eigene Ordnerwahl, FiveM-Konfiguration, Steam, Rockstar Games Launcher und Epic Games |
-| FiveM | Installation und registrierte Windows-Verknüpfung für `fivem://` |
+| FiveM | Installation, Windows-Verknüpfung für `fivem://` und die für GVMP benötigten Starteinstellungen |
 | TeamSpeak 3 | 64-Bit-Client in der Registry oder einem bekannten Installationsordner |
 | GVMP-Voice | Plugin im TeamSpeak-Profil, bekannte Dateiversion und lokaler Dienst beim Spielstart |
 | Discord | Stable, PTB oder Canary sowie der Anmeldestatus, sofern Discord ihn bereitstellt |
@@ -31,6 +31,10 @@ Der Launcher erkennt die in der Konfiguration hinterlegten Originaldateien anhan
 Wenn FiveM dein Discord-Konto nicht erkannt hat, prüfe die Anmeldung in Discord und bestätige eine eventuell offene Anfrage von FiveM. Über die entsprechende Meldung im Launcher kannst du FiveM anschließend neu starten.
 
 ## Verbindung und Neustarts
+
+Wenn du auf **Spielen** klickst, prüft der Launcher vor dem Beitritt die Datei `FiveM.app\CitizenFX.ini`. Bei geschlossenem FiveM passt er bei Bedarf vier Einträge im Abschnitt `[Game]` an. Das aktuelle GVMP-Profil verwendet Spiel-Build 3751, EXE-Build 3889, Pure Mode 1 und eine Erhöhung von `FragmentStore` um 30.000. Ein bereits gesetzter Pure Mode 2 bleibt erhalten.
+
+Die Einstellungen bleiben nach Spielende gespeichert. Beim Wechsel zu einem anderen Server kann FiveM sie wieder ändern. Läuft FiveM mit abweichenden Einstellungen, beende es über das Spielmenü und klicke im Launcher auf **Erneut prüfen**. Bei einer automatischen Wiederverbindung nach einem Serverneustart prüft der Launcher die Datei erneut.
 
 Der Launcher öffnet den Server über die Windows-Shell und wertet neue Einträge im lokalen FiveM-Log aus. Bei einem bestimmten Fehler der Ticketanmeldung versucht er es bis zu zweimal erneut. Wenn der Beitritt scheitert, beachte auch die Meldung in FiveM.
 

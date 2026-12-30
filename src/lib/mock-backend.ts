@@ -1,6 +1,7 @@
 import { version } from "../../package.json";
 import { voicePlugin } from "../../launcher.config.json";
 import type { Backend, Unsubscribe } from "./backend";
+import { canIgnoreAttention } from "./launcher";
 import type {
   Action,
   Attention,
@@ -95,6 +96,10 @@ function scenario(name: string | null): Scenario {
   switch (name) {
     case "ready":
       return { components: allReady(), identity: signedIn };
+    case "fivem-restart-required":
+      return { components: allReady(), identity: signedIn, attention: "fivem_restart_required" };
+    case "fivem-settings-failed":
+      return { components: allReady(), identity: signedIn, attention: "fivem_settings_failed" };
     case "voice-update":
     case "voice-unknown": {
       const components = allReady();
@@ -303,7 +308,7 @@ export function createMockBackend(name: string | null): Backend {
         emit(stepListeners, step);
         await wait(450);
       }
-      if (preset.attention && !ignore.includes(preset.attention)) {
+      if (preset.attention && (!canIgnoreAttention(preset.attention) || !ignore.includes(preset.attention))) {
         return { kind: "attention", attention: preset.attention };
       }
       emit(stepListeners, "game");

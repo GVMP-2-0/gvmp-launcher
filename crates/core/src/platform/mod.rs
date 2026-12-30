@@ -1,7 +1,15 @@
 #[cfg(test)]
 pub mod fake;
 #[cfg(windows)]
+mod game_ini;
+#[cfg(windows)]
 pub mod windows;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum GameSettingsError {
+    Running,
+    Unavailable,
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Hive {
@@ -79,6 +87,11 @@ pub trait Platform: Send + Sync {
     fn sha256_file(&self, path: &str) -> Option<String>;
     fn process_running(&self, exe_name: &str) -> bool;
     fn processes_in(&self, dir: &str) -> usize;
+    fn sync_game_settings(
+        &self,
+        dir: &str,
+        entries: &[(&str, String)],
+    ) -> Result<(), GameSettingsError>;
     fn close_windows_in(&self, dir: &str);
     fn terminate_in(&self, dir: &str);
     fn pipe_exists(&self, name: &str) -> bool;

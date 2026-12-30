@@ -4,7 +4,7 @@ use crate::detect::discord::DiscordAccount;
 use crate::detect::voice_plugin::{self, TeamspeakLink};
 use crate::detect::{self, discord, teamspeak, Context, Detection};
 use crate::model::{Action, ComponentId};
-use crate::platform::{PlainRequest, Platform, PlatformError};
+use crate::platform::{GameSettingsError, PlainRequest, Platform, PlatformError};
 use crate::winpath;
 
 const POLL_MS: u64 = 500;
@@ -18,6 +18,8 @@ const TEAMSPEAK_SERVER_WAIT_MS: u64 = 20_000;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Attention {
+    FivemRestartRequired,
+    FivemSettingsFailed,
     DiscordNotRunning,
     DiscordSignedOut,
     VoiceInactive,
@@ -149,6 +151,19 @@ pub fn play(
         preconnect(platform, endpoint);
     }
     on_step(PlayStep::Game);
+    let prepared = detection
+        .fivem
+        .dir()
+        .ok_or(GameSettingsError::Unavailable)
+        .and_then(|dir| prepare_game(ctx, dir));
+    if let Err(error) = prepared {
+        return Ok(PlayOutcome::Attention {
+            attention: match error {
+                GameSettingsError::Running => Attention::FivemRestartRequired,
+                GameSettingsError::Unavailable => Attention::FivemSettingsFailed,
+            },
+        });
+    }
     start_game(ctx)?;
     Ok(PlayOutcome::Started)
 }
@@ -216,6 +231,16 @@ pub(crate) fn preconnect_while(
         }
     }
     false
+}
+
+pub(crate) fn prepare_game(ctx: &Context<'_>, dir: &str) -> Result<(), GameSettingsError> {
+    let entries = ctx
+        .config
+        .server
+        .client_settings
+        .ini_entries()
+        .ok_or(GameSettingsError::Unavailable)?;
+    ctx.platform.sync_game_settings(dir, &entries)
 }
 
 pub(crate) fn start_game(ctx: &Context<'_>) -> Result<(), PlatformError> {
@@ -604,6 +629,48 @@ mod tests {
         assert_eq!(calls[..3], PRECONNECT.map(str::to_string));
         assert_eq!(calls[3..6], PRECONNECT.map(str::to_string));
         assert_eq!(calls[6], format!("shell:{GAME_URI}"));
+    }
+
+    #[test]
+    fn prepares_the_registered_installation_before_joining() {
+        let platform = all_running().process(r"D:\Another installation\FiveM.exe");
+        assert_eq!(run(&platform, &[]).0, PlayOutcome::Started);
+        let dir = winpath::parent(&fixtures::fivem_exe()).unwrap().to_string();
+        let values = platform.game_settings(&dir).unwrap();
+        assert_eq!(values.len(), 4);
+        assert_eq!(values["SavedBuildNumber"], "3751");
+        assert_eq!(values["DefaultBuild"], "3889");
+        assert_eq!(values["PureLevel"], "1");
+        assert_eq!(values["PoolSizesIncrease"], r#"{"FragmentStore":30000}"#);
+        assert!(platform.game_settings(r"D:\Another installation").is_none());
+        let running = platform.process(&fixtures::fivem_exe());
+        assert_eq!(run(&running, &[]).0, PlayOutcome::Started);
+    }
+
+    #[test]
+    fn settings_problems_cannot_be_ignored_and_do_not_close_a_running_session() {
+        let dir = winpath::parent(&fixtures::fivem_exe()).unwrap().to_string();
+        let game = winpath::join(
+            &dir,
+            r"FiveM.app\data\cache\subprocess\FiveM_b3889_GTAProcess.exe",
+        );
+        for (platform, attention) in [
+            (
+                all_running().process(&game),
+                Attention::FivemRestartRequired,
+            ),
+            (
+                all_running().settings_unavailable(),
+                Attention::FivemSettingsFailed,
+            ),
+        ] {
+            assert_eq!(
+                run(&platform, &[attention]).0,
+                PlayOutcome::Attention { attention }
+            );
+            assert!(without_preconnect(platform.calls()).is_empty());
+            assert!(platform.game_settings(&dir).is_none());
+        }
     }
 
     #[test]

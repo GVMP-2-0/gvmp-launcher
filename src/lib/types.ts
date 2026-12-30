@@ -102,6 +102,8 @@ export interface InstallFailure {
 }
 
 export type Attention =
+  | "fivem_restart_required"
+  | "fivem_settings_failed"
   | "discord_not_running"
   | "discord_signed_out"
   | "voice_inactive"

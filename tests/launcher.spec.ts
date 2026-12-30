@@ -1,5 +1,27 @@
 import { expect, test } from "@playwright/test";
 
+for (const [scenario, hint] of [
+  ["fivem-restart-required", "Beende FiveM über das Spielmenü"],
+  ["fivem-settings-failed", "FiveM.app\\CitizenFX.ini"],
+] as const) {
+  test(`${scenario} allows retrying or cancelling but never bypassing the check`, async ({ page }) => {
+    await page.goto(`/?scenario=${scenario}`);
+    const play = page.getByTestId("play");
+    const dialog = page.getByRole("dialog");
+    const retry = dialog.getByRole("button", { name: "Erneut prüfen" });
+    await play.click();
+    await expect(dialog).toContainText(hint);
+    await expect(dialog.getByTestId("attention-ignore")).toHaveCount(0);
+    await retry.click();
+    await expect(play).toBeDisabled();
+    await expect(retry).toBeEnabled();
+    await expect(dialog).toContainText(hint);
+    await dialog.getByRole("button", { name: "Abbrechen" }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(play).toBeEnabled();
+  });
+}
+
 test("the first failed connection has its own message and can be dismissed", async ({ page }) => {
   await page.goto("/?scenario=join-failed");
   await expect(page.getByTestId("session-text")).toContainText("Anmeldung");

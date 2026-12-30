@@ -1,3 +1,5 @@
+use std::collections::BTreeMap;
+
 use serde::Deserialize;
 
 use crate::model::LinkKey;
@@ -24,6 +26,7 @@ pub struct Config {
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ServerConfig {
+    pub client_settings: ClientSettings,
     pub name: String,
     pub connect_uri: String,
     #[serde(default)]
@@ -38,6 +41,39 @@ pub struct ServerConfig {
     pub discord_rejection_marker: Option<String>,
     #[serde(default)]
     pub rejoin_spread_seconds: u32,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ClientSettings {
+    pub game_build: u32,
+    pub default_build: u32,
+    pub pure_level: u8,
+    pub pool_sizes_increase: BTreeMap<String, u32>,
+}
+
+impl ClientSettings {
+    pub fn ini_entries(&self) -> Option<[(&'static str, String); 4]> {
+        let pools = serde_json::to_string(&self.pool_sizes_increase).ok()?;
+        if self.game_build == 0
+            || self.default_build == 0
+            || !matches!(self.pure_level, 1 | 2)
+            || pools.len() >= 2048
+            || self.pool_sizes_increase.iter().any(|(name, size)| {
+                name.is_empty()
+                    || !name.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
+                    || *size == 0
+            })
+        {
+            return None;
+        }
+        Some([
+            ("SavedBuildNumber", self.game_build.to_string()),
+            ("DefaultBuild", self.default_build.to_string()),
+            ("PureLevel", self.pure_level.to_string()),
+            ("PoolSizesIncrease", pools),
+        ])
+    }
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -302,6 +338,18 @@ mod tests {
         assert!(config.is_url_allowed(&plugin.version_url));
         assert!(config.voice_plugin.package_url.contains("{version}"));
         assert!(config.voice_plugin.file_name.contains("{version}"));
+    }
+
+    #[test]
+    fn rejects_invalid_fivem_settings_before_writing() {
+        let mut settings = Config::embedded().server.client_settings;
+        assert!(settings.ini_entries().is_some());
+        settings.pure_level = 0;
+        assert!(settings.ini_entries().is_none());
+        settings.pure_level = 2;
+        assert!(settings.ini_entries().is_some());
+        settings.pool_sizes_increase.insert("Bad\nName".into(), 5);
+        assert!(settings.ini_entries().is_none());
     }
 
     #[test]

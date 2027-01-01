@@ -154,25 +154,33 @@ mod tests {
     use super::UpdateStatus;
 
     const TARGET: &str = "windows-x86_64";
-    const MANIFEST: &str = r#"{
-  "version": "0.2.0",
-  "pub_date": "2026-12-08T04:14:10.542Z",
-  "platforms": {
-    "windows-x86_64": {
-      "signature": "c2lnbmF0dXJl",
-      "url": "https://cdn.gvmp.de/s/live/launcher/beta/0.2.0/GVMP-Launcher.exe"
-    }
-  }
-}"#;
 
     #[test]
     fn reads_the_release_manifest_of_the_bare_program() {
-        let release: RemoteRelease = serde_json::from_str(MANIFEST).unwrap();
-        assert_eq!(release.version.to_string(), "0.2.0");
+        let version = env!("CARGO_PKG_VERSION");
+        let config: serde_json::Value =
+            serde_json::from_str(include_str!("../tauri.conf.json")).unwrap();
+        let base = config["plugins"]["updater"]["endpoints"][0]
+            .as_str()
+            .unwrap()
+            .strip_suffix("/latest.json")
+            .unwrap();
+        let release: RemoteRelease = serde_json::from_value(serde_json::json!({
+            "version": version,
+            "pub_date": "2026-12-08T04:14:10.542Z",
+            "platforms": {
+                (TARGET): {
+                    "signature": "c2lnbmF0dXJl",
+                    "url": format!("{base}/{version}/GVMP-Launcher.exe"),
+                }
+            }
+        }))
+        .unwrap();
+        assert_eq!(release.version.to_string(), version);
         assert_eq!(
             release.download_url(TARGET).unwrap().as_str(),
             gvmp_launcher_core::config::Config::embedded()
-                .launcher_download("0.2.0")
+                .launcher_download(version)
                 .unwrap()
         );
         assert_eq!(release.signature(TARGET).unwrap(), "c2lnbmF0dXJl");

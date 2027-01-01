@@ -4,7 +4,7 @@ Verwende einen freigeschalteten Testzugang und einen Windows-PC mit GTA V Legacy
 
 ## Vorbereitung
 
-- Prüfe, welche Launcher-Version unten im Fenster steht. Alle Teilnehmer einer Runde sollten dieselbe EXE verwenden. Vergleiche den SHA-256-Wert aus `Get-FileHash -Algorithm SHA256 .\GVMP-Launcher.exe` mit dem vom Team bereitgestellten Wert.
+- Prüfe die Launcher-Version oben links im Fenster. Alle Teilnehmer einer Runde sollten dieselbe EXE verwenden. Vergleiche den SHA-256-Wert aus `Get-FileHash -Algorithm SHA256 .\GVMP-Launcher.exe` mit dem vom Team bereitgestellten Wert.
 - Prüfe das Serverziel des Builds, die Freischaltung deines Zugangs und die TeamSpeak-Verknüpfung. Das Spielziel und der Voice-Kanal sind in der EXE eingebettet.
 - Lass den Launcher beim Spielen geöffnet. Deaktiviere für die erste Runde **Automatisch neu verbinden**. Vorhandene Profile behalten ihre bisherigen Einstellungen.
 
@@ -42,6 +42,7 @@ Wiederhole den Test mit einem kontrollierten Verbindungsabbruch und einer Instal
 - Prüfe eine frische Einrichtung einschließlich abgebrochenem Download, abgelehnter Installation, erneutem Versuch und erstem Start von FiveM.
 - Prüfe bei einer reinen Enhanced-Installation, dass der Launcher auf Legacy hinweist. Teste die manuelle Ordnerwahl und das Zurücksetzen.
 - Prüfe bei einem nicht erreichbaren Update-Kanal, dass **Spielen** verfügbar bleibt. Für einen signierten Versionswechsel gilt die [Release-Anleitung](releasing.md).
+- Teste Stable und Beta getrennt. Prüfe, dass ein Release im jeweils anderen Kanal kein Update auslöst und dass die neuere Version im eigenen Kanal beim nächsten vollständigen Start installiert wird.
 
 ## Fehler melden
 

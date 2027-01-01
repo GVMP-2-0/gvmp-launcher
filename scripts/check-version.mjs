@@ -1,5 +1,5 @@
-import { readFileSync } from "node:fs";
-import { downloadTemplate, manifestUrl, releaseForTag } from "./release.mjs";
+import { appendFileSync, readFileSync } from "node:fs";
+import { releaseForTag } from "./release.mjs";
 
 const root = new URL("..", import.meta.url);
 const readJson = (file) => JSON.parse(readFileSync(new URL(file, root), "utf8"));
@@ -12,7 +12,8 @@ const crates = new Map(
   [...cargoLock.matchAll(/^name = "([^"]+)"\nversion = "([^"]+)"/gm)].map(([, name, version]) => [name, version]),
 );
 const cargoVersion = /\[workspace\.package\][^[]*?\nversion\s*=\s*"([^"]+)"/.exec(cargoManifest)?.[1];
-const tag = process.argv[2];
+const tag = process.argv[2] ?? `v${packageVersion}`;
+const { version, channel, manifest, downloadTemplate } = releaseForTag(tag);
 
 const problems = [];
 for (const name of ["gvmp-launcher", "gvmp-launcher-core"]) {
@@ -32,14 +33,14 @@ if (lock.version !== packageVersion || lock.packages?.[""]?.version !== packageV
 if (tauri.version !== "../package.json") {
   problems.push("Tauri must use the version from package.json");
 }
-if (releaseForTag(tag ?? `v${packageVersion}`).version !== packageVersion) {
+if (version !== packageVersion) {
   problems.push(`tag ${tag} does not match version ${packageVersion}`);
 }
 const updater = tauri.plugins?.updater;
 if (updater?.requireSignedVersion !== true || !updater.pubkey?.trim()) {
   problems.push("Tauri must require versioned signatures and include the updater public key");
 }
-if (updater?.endpoints?.length !== 1 || updater.endpoints[0] !== manifestUrl) {
+if (updater?.endpoints?.length !== 1 || updater.endpoints[0] !== manifest) {
   problems.push("Tauri update endpoint does not match the GVMP manifest URL");
 }
 if (readJson("launcher.config.json").links?.download !== downloadTemplate) {
@@ -49,4 +50,5 @@ if (problems.length > 0) {
   console.error(problems.join("\n"));
   process.exit(1);
 }
-console.log(`version ${packageVersion}`);
+if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `channel=${channel}\n`);
+console.log(`version ${packageVersion} (${channel})`);

@@ -219,14 +219,9 @@ impl Config {
     }
 
     pub fn launcher_download(&self, version: &str) -> Option<String> {
-        let mut parts = version.split('.');
-        for _ in 0..3 {
-            let part = parts.next()?;
-            if part.parse::<u64>().ok()?.to_string() != part {
-                return None;
-            }
-        }
-        if parts.next().is_some() {
+        let channel = launcher_channel(env!("CARGO_PKG_VERSION"))?;
+        let suffix = format!("/{channel}/{{version}}/GVMP-Launcher.exe");
+        if launcher_channel(version)? != channel || !self.links.download.ends_with(&suffix) {
             return None;
         }
         let url = self.links.download.replace("{version}", version);
@@ -242,6 +237,22 @@ impl Config {
             None => false,
         }
     }
+}
+
+fn launcher_channel(version: &str) -> Option<&'static str> {
+    let decimal = |part: &str| part.parse::<u64>().is_ok_and(|n| n.to_string() == part);
+    let (base, channel) = match version.split_once("-beta.") {
+        Some((base, n)) if n != "0" && decimal(n) => (base, "beta"),
+        Some(_) => return None,
+        None => (version, "stable"),
+    };
+    let mut parts = base.split('.');
+    for _ in 0..3 {
+        if !decimal(parts.next()?) {
+            return None;
+        }
+    }
+    parts.next().is_none().then_some(channel)
 }
 
 pub fn https_host(url: &str) -> Option<String> {
@@ -335,25 +346,51 @@ mod tests {
     }
 
     #[test]
-    fn resolves_only_versioned_launcher_downloads() {
-        let mut config = Config::embedded();
-        assert_eq!(
-            config.launcher_download("0.1.1").as_deref(),
-            Some("https://cdn.gvmp.de/s/live/launcher/beta/0.1.1/GVMP-Launcher.exe")
-        );
+    fn recognizes_only_canonical_launcher_versions() {
+        assert_eq!(launcher_channel("1.0.0"), Some("stable"));
+        assert_eq!(launcher_channel("1.1.0-beta.12"), Some("beta"));
         for invalid in [
             "",
             "v0.1.1",
             "1.2",
             "1.2.3.4",
             "1.0.01",
+            "1.0.0+build",
+            "1.0.0-rc.1",
+            "1.0.0-beta.",
+            "1.0.0-beta.0",
+            "1.0.0-beta.01",
+            "1.0.0-beta.1.2",
+            "1.0.0-beta.1+build",
+            "1.0.0-beta.1/other",
             "1.0.0/other",
             "../stable",
         ] {
-            assert!(config.launcher_download(invalid).is_none());
+            assert!(launcher_channel(invalid).is_none(), "{invalid}");
         }
+    }
+
+    #[test]
+    fn resolves_only_launcher_downloads_for_the_compiled_channel() {
+        let mut config = Config::embedded();
+        let (channel, version, other) = if env!("CARGO_PKG_VERSION_PRE").is_empty() {
+            ("stable", "1.0.1", "1.1.0-beta.1")
+        } else {
+            ("beta", "1.1.0-beta.1", "1.0.1")
+        };
+        assert_eq!(
+            config.launcher_download(version),
+            Some(format!(
+                "https://cdn.gvmp.de/s/live/launcher/{channel}/{version}/GVMP-Launcher.exe"
+            ))
+        );
+        assert!(config.launcher_download(other).is_none());
+        let template = config.links.download.clone();
+        config.links.download = template.replace(channel, launcher_channel(other).unwrap());
+        assert!(config.launcher_download(version).is_none());
+        config.links.download = template;
         config.allowed_hosts.clear();
-        assert!(config.launcher_download("0.1.1").is_none());
+        assert!(config.launcher_download(version).is_none());
     }
 
     #[test]

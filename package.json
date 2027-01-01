@@ -1,7 +1,7 @@
 {
   "name": "gvmp-launcher",
   "private": true,
-  "version": "0.1.7",
+  "version": "1.0.0",
   "type": "module",
   "license": "MIT",
   "scripts": {
@@ -10,6 +10,7 @@
     "lint": "eslint .",
     "test": "node --experimental-strip-types --test tests/launcher.test.mjs tests/release.test.mjs",
     "test:ui": "playwright test",
+    "prepare-release": "node scripts/prepare-release.mjs",
     "release": "node scripts/tag-release.mjs",
     "tauri": "tauri"
   },

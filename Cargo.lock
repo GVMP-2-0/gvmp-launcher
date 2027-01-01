@@ -1476,7 +1476,7 @@ dependencies = [
 
 [[package]]
 name = "gvmp-launcher"
-version = "0.1.7"
+version = "1.0.0"
 dependencies = [
  "gvmp-launcher-core",
  "reqwest",
@@ -1492,7 +1492,7 @@ dependencies = [
 
 [[package]]
 name = "gvmp-launcher-core"
-version = "0.1.7"
+version = "1.0.0"
 dependencies = [
  "reqwest",
  "serde",

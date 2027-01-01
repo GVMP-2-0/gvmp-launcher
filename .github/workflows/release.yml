@@ -8,7 +8,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: launcher-release-beta
+  group: launcher-release-${{ contains(github.ref_name, '-beta.') && 'beta' || 'stable' }}
   cancel-in-progress: false
 
 jobs:
@@ -17,16 +17,35 @@ jobs:
 
   build:
     runs-on: windows-latest
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      channel: ${{ steps.version.outputs.channel }}
     steps:
       - uses: actions/checkout@v4
         with:
+          fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
-      - run: node scripts/check-version.mjs "$GITHUB_REF_NAME"
+      - name: Check release tag and channel
+        id: version
         shell: bash
+        run: |
+          node scripts/check-version.mjs "$GITHUB_REF_NAME"
+          git merge-base --is-ancestor HEAD origin/main || { echo "Release commit must be on main" >&2; exit 1; }
+      - name: Require a protected stable environment before building
+        if: steps.version.outputs.channel == 'stable'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/environments/stable" \
+            --jq '.protection_rules[]? | select(.type == "required_reviewers" and (.reviewers | length > 0)) | .type' \
+            | grep -Fx required_reviewers || { echo "Configure required reviewers for stable before releasing" >&2; exit 1; }
       - uses: dtolnay/rust-toolchain@stable
       - run: npm ci
       - run: npm run build
@@ -40,10 +59,13 @@ jobs:
           overwrite: true
 
   windows:
+    name: Sign and upload to ${{ needs.build.outputs.channel }}
     needs: [checks, build]
     runs-on: windows-latest
+    environment: ${{ needs.build.outputs.channel }}
     permissions:
-      contents: write
+      actions: read
+      contents: read
     env:
       TAG: ${{ github.ref_name }}
     steps:
@@ -55,7 +77,23 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - name: Look for a previously verified build on retry
+        if: github.run_attempt > 1
+        id: previous
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          count=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?name=verified-$TAG" --jq .total_count)
+          [[ "$count" == 0 || "$count" == 1 ]]
+          echo "count=$count" >> "$GITHUB_OUTPUT"
       - uses: actions/download-artifact@v4
+        if: steps.previous.outputs.count == '1'
+        with:
+          name: verified-${{ github.ref_name }}
+          path: release
+      - uses: actions/download-artifact@v4
+        if: steps.previous.outputs.count != '1'
         with:
           name: windows-unsigned
           path: unsigned
@@ -64,6 +102,7 @@ jobs:
           name: windows-verifier
           path: verifier
       - name: Sign the program and describe the update
+        if: steps.previous.outputs.count != '1'
         shell: bash
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
@@ -73,38 +112,36 @@ jobs:
           mkdir release
           cp unsigned/gvmp-launcher.exe release/GVMP-Launcher.exe
           npm run tauri -- signer sign --app-version "${TAG#v}" release/GVMP-Launcher.exe
+          node scripts/update-manifest.mjs "$TAG" release/GVMP-Launcher.exe.sig release/latest.json
+          (cd release && sha256sum GVMP-Launcher.exe GVMP-Launcher.exe.sig latest.json > SHA256SUMS)
       - name: Verify the update against the launcher's public key
         shell: bash
         env:
           GVMP_RELEASE_DIR: ${{ github.workspace }}/release
         run: |
-          node scripts/update-manifest.mjs "$TAG" release/GVMP-Launcher.exe.sig release/latest.json
+          (cd release && sha256sum --check SHA256SUMS)
           test_name=updater::tests::verifies_signed_release
           ./verifier/verify-launcher.exe --ignored --exact "$test_name" --list | grep -F "$test_name: test"
           ./verifier/verify-launcher.exe --ignored --exact "$test_name"
-          cd release
-          sha256sum GVMP-Launcher.exe GVMP-Launcher.exe.sig latest.json > SHA256SUMS
-      - name: Save verified files for the beta upload
+      - name: Save verified release files
+        if: steps.previous.outputs.count != '1'
         uses: actions/upload-artifact@v4
         with:
           name: verified-${{ github.ref_name }}
           path: release/
           if-no-files-found: error
-          overwrite: true
-      - name: Create the release draft
-        shell: bash
+      - name: Upload signed files to the GVMP CDN
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          gh release create "$TAG" \
-            release/GVMP-Launcher.exe release/GVMP-Launcher.exe.sig release/latest.json release/SHA256SUMS \
-            --verify-tag --draft \
-            --title "GVMP Launcher $TAG" \
-            --notes-file .github/release-notes.md
+          GVMP_API_KEY: ${{ secrets.GVMP_API_KEY }}
+        shell: bash
+        run: node scripts/upload-release.mjs "$TAG"
 
-  publish-beta:
-    needs: windows
+  publish:
+    name: Verify CDN and publish on GitHub
+    needs: [build, windows]
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
         with:
@@ -116,12 +153,13 @@ jobs:
         with:
           name: verified-${{ github.ref_name }}
           path: release
-      - name: Check release files
+      - name: Verify the CDN manifest and binary against the signed files
         run: |
           node scripts/check-version.mjs "$GITHUB_REF_NAME"
-          cd release
-          sha256sum --check SHA256SUMS
-      - name: Upload launcher to the GVMP beta channel
+          (cd release && sha256sum --check SHA256SUMS)
+          node scripts/verify-cdn.mjs "$GITHUB_REF_NAME"
+      - name: Publish the verified release
         env:
-          GVMP_API_KEY: ${{ secrets.GVMP_API_KEY }}
-        run: node scripts/upload-release.mjs "$GITHUB_REF_NAME"
+          GH_TOKEN: ${{ github.token }}
+          CHANNEL: ${{ needs.build.outputs.channel }}
+        run: bash scripts/publish-github.sh

@@ -95,6 +95,6 @@
     "help": "https://gvmp.de/troubleshooting",
     "ticket": "https://gvmp.de/ticket",
     "connections": "https://gvmp.de/user/profile?tab=verbindungen",
-    "download": "https://cdn.gvmp.de/s/live/launcher/beta/{version}/GVMP-Launcher.exe"
+    "download": "https://cdn.gvmp.de/s/live/launcher/stable/{version}/GVMP-Launcher.exe"
   }
 }

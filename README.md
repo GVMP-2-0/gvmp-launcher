@@ -1,18 +1,30 @@
 # GVMP Launcher
 
-Der Windows-Launcher für den [GVMP](https://gvmp.de)-Server prüft deine Installation, hilft beim Einrichten von FiveM, Discord und TeamSpeak und verbindet dich mit einem Klick mit dem Spiel.
+Mit dem GVMP Launcher richtest du GTA V Legacy, FiveM und den Sprachchat für [GVMP](https://gvmp.de) ein. Ein Klick auf **Spielen** verbindet dich mit dem Server `gig.gvmp.de`.
 
-![GVMP Launcher mit eingerichteten Komponenten und Beispieldaten](docs/screenshot.png)
+**[GVMP-Launcher.exe für Windows x64 herunterladen](https://github.com/GVMP-2-0/gvmp-launcher/releases/latest/download/GVMP-Launcher.exe)** · [Versionshinweise und Prüfsummen](https://github.com/GVMP-2-0/gvmp-launcher/releases/latest) · [Hilfe](https://gvmp.de/troubleshooting)
+
+![GVMP Launcher mit fünf spielbereiten Komponenten und Beispieldaten](docs/screenshot.png)
 
 ## Erste Schritte
 
-1. Starte `GVMP-Launcher.exe` aus einem Ordner, in dem du Dateien speichern darfst. Der Launcher selbst braucht keine Installation. Beim ersten Start kannst du ein Desktop-Symbol anlegen.
-2. Prüfe die fünf Komponenten im Fenster. Fehlende Programme kannst du direkt über die jeweilige Karte einrichten. Bestätige die Installation im Fenster des Herstellers.
-3. Melde dich in Discord an und aktiviere GVMP-Voice in TeamSpeak 3. Klicke auf **Spielen**. Der Launcher startet fehlende Anwendungen und öffnet die Serververbindung über FiveM.
+Du brauchst Windows 10 oder 11 auf einem x64-PC und **GTA V Legacy**. Wenn du nur GTA V Enhanced installiert hast, installiere Legacy zusätzlich über deinen Store.
 
-Du brauchst Windows 10 oder 11 auf einem x64-PC und **GTA V Legacy**. Bei einer reinen Enhanced-Installation musst du Legacy zusätzlich über deinen Store installieren. Fehlt die WebView2 Runtime, bietet der Launcher die Einrichtung über Microsoft an.
+1. Speichere `GVMP-Launcher.exe` in einem Ordner, in dem du Dateien ändern darfst. Starte die Datei direkt. Der Launcher braucht keine Installation. Beim ersten Start kannst du ein Desktop-Symbol anlegen.
+2. Unter **Spielvorbereitung** siehst du, was noch fehlt. Klicke bei Bedarf auf **Installieren** und folge den Schritten im Fenster des Herstellers. Fehlt die WebView2 Runtime, bietet der Launcher die Einrichtung über Microsoft an.
+3. Melde dich in Discord an und aktiviere GVMP-Voice in TeamSpeak 3. Klicke auf **Spielen**. Der Launcher startet die benötigten Anwendungen und öffnet die Serververbindung über FiveM.
 
-| Komponente | Was der Launcher prüft |
+## Von der Testversion 0.1.7 wechseln
+
+**Wenn du noch 0.1.7 nutzt, ersetze die EXE einmal von Hand.** Diese Version prüft nur den Beta-Kanal und erkennt das neue Versionsformat für Vorabversionen nicht.
+
+1. Lade die [aktuelle Stable-Version](https://github.com/GVMP-2-0/gvmp-launcher/releases/latest/download/GVMP-Launcher.exe) herunter. Möchtest du weiter testen, wähle stattdessen die nächste Vorabversion mit einem Zusatz wie `-beta.1`, sobald sie unter [Releases](https://github.com/GVMP-2-0/gvmp-launcher/releases) erscheint.
+2. Schließe den Launcher vollständig und ersetze die bisherige EXE. Lass Dateinamen und Speicherort unverändert, damit deine Verknüpfung weiter funktioniert.
+3. Starte die neue Datei und prüfe die Version oben links. Ab jetzt erhältst du Updates automatisch im gewählten Kanal.
+
+## Was der Launcher prüft
+
+| Komponente | Erkennung und Prüfung |
 |---|---|
 | GTA V Legacy | Eigene Ordnerwahl, FiveM-Konfiguration, Steam, Rockstar Games Launcher und Epic Games |
 | FiveM | Installation, Windows-Verknüpfung für `fivem://` und die für GVMP benötigten Starteinstellungen |
@@ -48,44 +60,21 @@ Einstellungen liegen im Windows-Benutzerprofil. Ordnerpfade, Discord-Name und Te
 
 Unter **Einstellungen → Diagnose kopieren** kannst du einen Bericht für den [Support](https://gvmp.de/ticket) erstellen. Er enthält die Launcher-Version, den Status der Komponenten, bekannte Voice-Versionen, Einstellungen zum Verbindungsaufbau und Fehlercodes. Der Bericht enthält keine Namen, Kontokennungen, Logzeilen oder Dateipfade. Du entscheidest, ob du ihn weitergibst.
 
+Hinweise auf Sicherheitsprobleme kannst du [vertraulich melden](SECURITY.md).
+
 ## Downloads und Updates
 
-- Die Installer kommen über HTTPS von den in [launcher.config.json](launcher.config.json) zugelassenen Hosts. Der Launcher prüft die Windows-Signatur und den Herausgeber von FiveM, TeamSpeak, Discord und WebView2. Das Voice-Paket muss der hinterlegten SHA-256-Prüfsumme entsprechen.
-- Der Launcher prüft beim Start das [Beta-Manifest auf dem GVMP-CDN](https://cdn.gvmp.de/s/live/launcher/beta/latest.json). Dafür brauchst du keinen GitHub-Zugang. Er lädt die EXE der angebotenen Version und prüft die an die Version gebundene Signatur. Wenn die Prüfung fehlschlägt, bleibt die installierte Version nutzbar.
-- Nach dem Dateitausch bleibt die vorherige EXE als `.old` erhalten, bis die neue Oberfläche startet. Falls der neue Launcher nicht startet, kannst du nach Beenden aller Launcher-Prozesse die alte Datei wiederherstellen, sofern sie noch vorhanden ist.
+Jede Ausgabe prüft beim Start ihren eigenen Kanal auf dem GVMP-CDN. [Stable](https://cdn.gvmp.de/s/live/launcher/stable/latest.json) ist die reguläre Ausgabe. [Beta](https://cdn.gvmp.de/s/live/launcher/beta/latest.json) enthält Vorabversionen für Tests. Für automatische Updates brauchst du keinen GitHub-Zugang.
 
-## Entwicklung
+Wenn eine neuere Version verfügbar ist, lädt der Launcher die EXE, prüft die an die Version gebundene Signatur, ersetzt die Datei und startet neu. Warte dafür mit dem Spielstart, bis das Update abgeschlossen ist. Schlägt die Prüfung fehl, bleibt deine bisherige Version erhalten.
 
-Benötigt werden Node.js 22 ab 22.13 oder Node.js ab 24, npm und Rust ab 1.90. Für das native Fenster gelten zusätzlich die [Tauri-Voraussetzungen für Windows](https://v2.tauri.app/start/prerequisites/).
+Falls die neue Oberfläche nach dem Austausch nicht startet, beende alle Launcher-Prozesse. Ist die vorherige EXE noch mit der Endung `.old` vorhanden, kannst du sie wiederherstellen.
 
-```sh
-npm ci
-npm run dev
-```
+Die Installer kommen über HTTPS von den in [launcher.config.json](launcher.config.json) zugelassenen Hosts. Der Launcher prüft die Windows-Signatur und den Herausgeber der Installer für FiveM, TeamSpeak, Discord und WebView2. Das Voice-Paket muss der hinterlegten SHA-256-Prüfsumme entsprechen.
 
-Der Browser unter [localhost:1420](http://localhost:1420) nutzt Beispieldaten. Über `?scenario=` kannst du unter anderem `fresh`, `ready`, `voice-update`, `voice-unknown`, `join-failed`, `discord-close-failed`, `check-failed` und `rejoin` öffnen. Die verfügbaren Szenarien stehen in [mock-backend.ts](src/lib/mock-backend.ts). Das native Windows-Fenster startest du mit `npm run tauri -- dev`.
+## Mitmachen
 
-### Prüfen
-
-```sh
-node scripts/check-version.mjs
-npm run lint
-npm test
-npm run build
-npx playwright install chromium --only-shell
-npm run test:ui
-cargo fmt --all --check
-cargo clippy --locked -p gvmp-launcher-core --all-targets -- -D warnings
-cargo test --locked -p gvmp-launcher-core
-```
-
-Unter Windows prüfen `cargo clippy --locked --workspace --all-targets -- -D warnings` und `cargo test --locked --workspace` zusätzlich die Tauri-Anwendung. Mit `cargo run --locked -p gvmp-launcher-core --example check` kannst du die lokale Erkennung prüfen. Für einen echten Spielbeitritt gilt der [Testablauf für Windows](docs/testing.md).
-
-### Bauen und veröffentlichen
-
-Unter Windows erzeugt `npm run tauri -- build --ci -- --locked` die Datei `target/release/gvmp-launcher.exe`. Unter Linux baut `scripts/build-windows.sh` mit Docker und cargo-xwin die Datei `target/GVMP-Launcher.exe`. Die Oberfläche ist jeweils in der EXE enthalten.
-
-Mit `npm run release -- "Commit-Nachricht"` kannst du auf `main` die vorgemerkten Änderungen und den Release-Tag signieren und gemeinsam pushen. Das startet die Veröffentlichung im Beta-Kanal. Die [Release-Anleitung](docs/releasing.md) beschreibt Versionswechsel, Prüfungen und Veröffentlichung.
+Die [Anleitung für Beiträge](CONTRIBUTING.md) erklärt, wie du die Oberfläche mit Beispieldaten startest, die Tests ausführst und den Launcher baust. Für die Veröffentlichung gibt es eine [Release-Anleitung](docs/releasing.md).
 
 ## Lizenz
 

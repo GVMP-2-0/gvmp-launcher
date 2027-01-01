@@ -471,11 +471,10 @@ fn rejoin(
 
     on_event(SessionEvent::Starting);
     reader.skip_to_end();
-    if let Some(endpoint) = endpoint {
-        launch::preconnect_while(platform, endpoint, keep_going);
-    }
+    let live = endpoint
+        .and_then(|endpoint| launch::preconnect_while(platform, endpoint, keep_going).settings);
     check_active(keep_going)?;
-    launch::prepare_game(ctx, game_dir).map_err(|_| WatchOutcome::StartFailed)?;
+    launch::prepare_game(ctx, game_dir, live).map_err(|_| WatchOutcome::StartFailed)?;
     start_if_active(ctx, keep_going)
 }
 
@@ -913,6 +912,8 @@ mod tests {
         let first = log(FIRST_LOG);
         let session = format!("{VARIABLES}{CONNECTED}");
         let platform = playing()
+            .info_response("{}")
+            .info_response(r#"{"vars":{"sv_enforceGameBuild":"3788","sv_defaultGameBuild":"3889","sv_pureLevel":"2","sv_poolSizesIncrease":{"TxdStore":4000}}}"#)
             .after_ms(2_000, Effect::Write(first.clone(), session.clone()))
             .after_ms(
                 6_000,
@@ -927,6 +928,10 @@ mod tests {
             .after_ms(50_000, Effect::Exit(game_dir()));
         let (outcome, events) = follow(&platform, &|| true);
         assert_eq!(outcome, WatchOutcome::GameClosed);
+        let applied = platform.game_settings(&game_dir()).unwrap();
+        assert_eq!(applied["SavedBuildNumber"], "3788");
+        assert_eq!(applied["PureLevel"], "2");
+        assert_eq!(applied["PoolSizesIncrease"], r#"{"TxdStore":4000}"#);
         assert_eq!(
             events,
             vec![

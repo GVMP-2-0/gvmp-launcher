@@ -32,7 +32,9 @@ Wenn FiveM dein Discord-Konto nicht erkannt hat, prüfe die Anmeldung in Discord
 
 ## Verbindung und Neustarts
 
-Wenn du auf **Spielen** klickst, prüft der Launcher vor dem Beitritt die Datei `FiveM.app\CitizenFX.ini`. Bei geschlossenem FiveM passt er bei Bedarf vier Einträge im Abschnitt `[Game]` an. Das aktuelle GVMP-Profil verwendet Spiel-Build 3751, EXE-Build 3889, Pure Mode 1 und eine Erhöhung von `FragmentStore` um 30.000. Ein bereits gesetzter Pure Mode 2 bleibt erhalten.
+Beim Klick auf **Spielen** liest der Launcher Spiel-Build, EXE-Build, Pure Mode und Speicherpools wie `FragmentStore` aus der `info.json` des GVMP-Servers. Er prüft die Werte und passt bei geschlossenem FiveM die vier zugehörigen Einträge unter `[Game]` in `FiveM.app\CitizenFX.ini` an. Pure Mode bleibt mindestens auf Stufe 1, eine vorhandene Stufe 2 bleibt erhalten.
+
+Fehlt eine gültige Serverantwort, nutzt der Launcher die letzte vollständige Konfiguration aus der laufenden Launcher-Sitzung. Liegt noch keine vor, greift er auf die mitgelieferten GVMP-Werte zurück.
 
 Die Einstellungen bleiben nach Spielende gespeichert. Beim Wechsel zu einem anderen Server kann FiveM sie wieder ändern. Läuft FiveM mit abweichenden Einstellungen, beende es über das Spielmenü und klicke im Launcher auf **Erneut prüfen**. Bei einer automatischen Wiederverbindung nach einem Serverneustart prüft der Launcher die Datei erneut.
 

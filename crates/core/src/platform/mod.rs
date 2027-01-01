@@ -3,6 +3,8 @@ pub mod fake;
 #[cfg(windows)]
 mod game_ini;
 #[cfg(windows)]
+mod server_info;
+#[cfg(windows)]
 pub mod windows;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -62,6 +64,12 @@ pub struct PlainReply {
     pub status: Option<u16>,
 }
 
+#[derive(Debug)]
+pub struct ServerInfo {
+    pub elapsed_ms: u64,
+    pub settings: Option<crate::config::ClientSettings>,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LocalReply {
     pub status: u16,
@@ -101,6 +109,7 @@ pub trait Platform: Send + Sync {
     fn open_uri(&self, uri: &str) -> Result<(), PlatformError>;
     fn open_from_shell(&self, target: &str) -> Result<(), PlatformError>;
     fn plain_http(&self, endpoint: &str, request: &PlainRequest) -> Option<PlainReply>;
+    fn server_info(&self, endpoint: &str) -> Option<ServerInfo>;
     fn start(&self, exe: &str, args: &[String]) -> Result<(), PlatformError>;
     fn run_and_wait(&self, exe: &str, args: &[String]) -> Result<u32, PlatformError>;
     fn verify_signature(&self, path: &str) -> Signature;

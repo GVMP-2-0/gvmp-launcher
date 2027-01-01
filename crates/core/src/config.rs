@@ -1,5 +1,8 @@
-use std::collections::BTreeMap;
+mod client_settings;
 
+use std::sync::{Arc, Mutex};
+
+pub use client_settings::ClientSettings;
 use serde::Deserialize;
 
 use crate::model::LinkKey;
@@ -27,6 +30,8 @@ pub struct Config {
 #[serde(rename_all = "camelCase")]
 pub struct ServerConfig {
     pub client_settings: ClientSettings,
+    #[serde(skip)]
+    last_client_settings: Arc<Mutex<Option<ClientSettings>>>,
     pub name: String,
     pub connect_uri: String,
     #[serde(default)]
@@ -43,36 +48,13 @@ pub struct ServerConfig {
     pub rejoin_spread_seconds: u32,
 }
 
-#[derive(Debug, Clone, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct ClientSettings {
-    pub game_build: u32,
-    pub default_build: u32,
-    pub pure_level: u8,
-    pub pool_sizes_increase: BTreeMap<String, u32>,
-}
-
-impl ClientSettings {
-    pub fn ini_entries(&self) -> Option<[(&'static str, String); 4]> {
-        let pools = serde_json::to_string(&self.pool_sizes_increase).ok()?;
-        if self.game_build == 0
-            || self.default_build == 0
-            || !matches!(self.pure_level, 1 | 2)
-            || pools.len() >= 2048
-            || self.pool_sizes_increase.iter().any(|(name, size)| {
-                name.is_empty()
-                    || !name.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
-                    || *size == 0
-            })
-        {
-            return None;
+impl ServerConfig {
+    pub(crate) fn settings_for_join(&self, live: Option<ClientSettings>) -> ClientSettings {
+        let mut last = self.last_client_settings.lock().unwrap();
+        if live.is_some() {
+            *last = live;
         }
-        Some([
-            ("SavedBuildNumber", self.game_build.to_string()),
-            ("DefaultBuild", self.default_build.to_string()),
-            ("PureLevel", self.pure_level.to_string()),
-            ("PoolSizesIncrease", pools),
-        ])
+        last.as_ref().unwrap_or(&self.client_settings).clone()
     }
 }
 

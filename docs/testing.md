@@ -14,6 +14,8 @@ Verwende einen freigeschalteten Testzugang und einen Windows-PC mit GTA V Legacy
 |---|---|
 | Bestehende Installation | Alle vorhandenen Komponenten werden erkannt. Für fehlende Komponenten werden passende Schritte angeboten. |
 | FiveM geschlossen | Klicke auf **Spielen**. FiveM sollte ohne zusätzlichen Neustart wegen Build, Pure Mode oder Speicherpools beitreten. Prüfe den Spawn und die Einträge in `FiveM.app\CitizenFX.ini`. |
+| Geänderte Serverwerte | Vergleiche nach einem abgestimmten Serverwechsel die vier INI-Einträge mit `info.json` unter `vars`. Wiederhole die Prüfung bei einer automatischen Wiederverbindung mit demselben Launcher-Build. |
+| Leere oder ungültige Serverantwort | Der Launcher verwendet das letzte gültige Profil der laufenden Sitzung oder die mitgelieferten Werte. Er übernimmt keine einzelnen Werte aus einer unvollständigen Antwort. |
 | FiveM läuft mit abweichenden Einstellungen | Die Sitzung bleibt offen und die Datei unverändert. Schließe FiveM selbst und klicke auf **Erneut prüfen**. |
 | Passende Einstellungen | Beim nächsten Start bleibt die Datei unverändert. Bei einem bereits gesetzten Pure Mode 2 bleibt dieser erhalten. |
 | Abweichende schreibgeschützte Datei im Testprofil | Eine Meldung erklärt, wie du den Schreibschutz prüfst. Der Launcher startet keine Verbindung. |

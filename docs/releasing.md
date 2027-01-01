@@ -13,7 +13,7 @@ Die Tauri-Signatur dient der Prüfung von Launcher-Updates. Windows-Authenticode
 
 ## Version erstellen
 
-Vergleiche bei Änderungen am FiveM-Server die Angaben in `server.clientSettings` in `launcher.config.json` mit den vom Serverteam bestätigten Werten aus `/info.json`. Der Launcher verwendet das eingebettete Profil. Für Änderungen ist ein neuer Build erforderlich.
+Der Launcher liest die Startwerte beim Beitritt und nach einem Serverneustart aus `/info.json` am konfigurierten `server.preconnectEndpoint`. Änderungen innerhalb der unterstützten Werte erfordern keinen Release. Bei einer fehlenden oder ungültigen Antwort verwendet er die letzte gültige Konfiguration der laufenden Sitzung. `server.clientSettings` in `launcher.config.json` liefert die Reserve für den ersten Start. Gleiche diese Werte vor einem Release mit dem Serverteam ab.
 
 | FiveM-Server | Konfiguration im Launcher | Eintrag unter `[Game]` |
 |---|---|---|
@@ -22,7 +22,9 @@ Vergleiche bei Änderungen am FiveM-Server die Angaben in `server.clientSettings
 | `sv_pureLevel` | `pureLevel` | `PureLevel` |
 | `sv_poolSizesIncrease` | `poolSizesIncrease` | `PoolSizesIncrease` |
 
-Übernimm alle vom Server angeforderten Pool-Erhöhungen als JSON-Objekt. FiveM vergleicht den gesamten Satz von Erhöhungen. Zusätzliche Pools aus einer früheren Sitzung würden einen weiteren Wechsel auslösen.
+Der Server liefert die Werte unter `vars`. Für `sv_poolSizesIncrease` akzeptiert der Launcher ein JSON-Objekt oder dessen Textdarstellung. Ein explizit leerer String oder `{}` entfernt frühere Erhöhungen. Fehlende Pflichtfelder, ungültige Builds, unbekannte Pools oder zu hohe Werte verwerfen die gesamte Antwort. Der Launcher übernimmt keine weiteren INI-Schlüssel. Die [eingebetteten Poolgrenzen](../crates/core/src/config/pool_limits.json) entsprechen den [FiveM-Grenzwerten von Cfx.re](https://gss.cfx-services.net/v1/public/pool-size-limits/fivem). Für neue Pooltypen oder höhere Obergrenzen muss diese Liste aktualisiert werden.
+
+Unter Windows zeigt `cargo run --locked -p gvmp-launcher-core --example check -- --prepare` die bei der Verbindungsvorbereitung gelesenen Werte an. Der Befehl startet kein Spiel und ändert keine INI-Datei.
 
 Erhöhe die Version in `Cargo.toml` unter `[workspace.package]` und in `package.json`. Aktualisiere beide Lockfiles. Führe den [Windows-Test](testing.md) mit dem Release-Kandidaten durch. Merke auf `main` alle zum Release gehörenden Dateien mit `git add` vor und prüfe sie einschließlich der Workflows und der eingebetteten Konfiguration.
 

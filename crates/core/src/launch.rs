@@ -1,5 +1,6 @@
 use serde::{Deserialize, Serialize};
 
+use crate::config::ClientSettings;
 use crate::detect::discord::DiscordAccount;
 use crate::detect::voice_plugin::{self, TeamspeakLink};
 use crate::detect::{self, discord, teamspeak, Context, Detection};
@@ -146,16 +147,21 @@ pub fn play(
         }
     }
 
-    if let Some(endpoint) = &ctx.config.server.preconnect_endpoint {
-        on_step(PlayStep::Server);
-        preconnect(platform, endpoint);
-    }
+    let live = ctx
+        .config
+        .server
+        .preconnect_endpoint
+        .as_deref()
+        .and_then(|endpoint| {
+            on_step(PlayStep::Server);
+            preconnect(platform, endpoint).settings
+        });
     on_step(PlayStep::Game);
     let prepared = detection
         .fivem
         .dir()
         .ok_or(GameSettingsError::Unavailable)
-        .and_then(|dir| prepare_game(ctx, dir));
+        .and_then(|dir| prepare_game(ctx, dir, live));
     if let Err(error) = prepared {
         return Ok(PlayOutcome::Attention {
             attention: match error {
@@ -190,21 +196,22 @@ const ENDPOINTS_PROBE: &str = "method=getEndpoints&token=00000000-0000-0000-0000
 const PRECONNECT_ROUNDS: u32 = 2;
 const KNOWN_CONNECT_MS: u64 = 500;
 
-pub fn preconnect(platform: &dyn Platform, endpoint: &str) -> bool {
+pub fn preconnect(platform: &dyn Platform, endpoint: &str) -> Preparation {
     preconnect_while(platform, endpoint, &|| true)
+}
+
+#[derive(Debug, Default)]
+pub struct Preparation {
+    pub ready: bool,
+    pub settings: Option<ClientSettings>,
 }
 
 pub(crate) fn preconnect_while(
     platform: &dyn Platform,
     endpoint: &str,
     keep_going: &dyn Fn() -> bool,
-) -> bool {
-    let info = PlainRequest {
-        method: "GET",
-        path: "/info.json".to_string(),
-        user_agent: CLIENT_AGENT.to_string(),
-        body: None,
-    };
+) -> Preparation {
+    let mut result = Preparation::default();
     let endpoints = PlainRequest {
         method: "POST",
         path: "/client".to_string(),
@@ -213,31 +220,41 @@ pub(crate) fn preconnect_while(
     };
     for _ in 0..PRECONNECT_ROUNDS {
         if !keep_going() {
-            return false;
+            break;
         }
-        platform.plain_http(endpoint, &info);
+        if let Some(settings) = platform
+            .server_info(endpoint)
+            .and_then(|info| info.settings)
+        {
+            result.settings = Some(settings);
+        }
         if !keep_going() {
-            return false;
+            break;
         }
         platform.plain_http(endpoint, &endpoints);
         if !keep_going() {
-            return false;
+            break;
         }
-        let known = platform
-            .plain_http(endpoint, &info)
-            .is_some_and(|reply| reply.connect_ms < KNOWN_CONNECT_MS);
-        if known {
-            return true;
+        if let Some(info) = platform.server_info(endpoint) {
+            result.settings = info.settings.or(result.settings);
+            if info.elapsed_ms < KNOWN_CONNECT_MS {
+                result.ready = true;
+                break;
+            }
         }
     }
-    false
+    result
 }
 
-pub(crate) fn prepare_game(ctx: &Context<'_>, dir: &str) -> Result<(), GameSettingsError> {
+pub(crate) fn prepare_game(
+    ctx: &Context<'_>,
+    dir: &str,
+    live: Option<ClientSettings>,
+) -> Result<(), GameSettingsError> {
     let entries = ctx
         .config
         .server
-        .client_settings
+        .settings_for_join(live)
         .ini_entries()
         .ok_or(GameSettingsError::Unavailable)?;
     ctx.platform.sync_game_settings(dir, &entries)
@@ -629,6 +646,55 @@ mod tests {
         assert_eq!(calls[..3], PRECONNECT.map(str::to_string));
         assert_eq!(calls[3..6], PRECONNECT.map(str::to_string));
         assert_eq!(calls[6], format!("shell:{GAME_URI}"));
+    }
+
+    #[test]
+    fn uses_the_latest_complete_server_profile_and_keeps_it_for_a_retry() {
+        const FIRST: &str = r#"{"vars":{"sv_enforceGameBuild":"3407","sv_defaultGameBuild":"3751","sv_pureLevel":"1","sv_poolSizesIncrease":""}}"#;
+        const SECOND: &str = r#"{"vars":{"sv_enforceGameBuild":"3788","sv_defaultGameBuild":"3889","sv_pureLevel":"2","sv_poolSizesIncrease":"{\"TxdStore\":6000,\"FragmentStore\":25000}"}}"#;
+        let platform = all_running()
+            .info_response(FIRST)
+            .info_response(SECOND)
+            .info_response("{}")
+            .info_response("invalid")
+            .info_response(FIRST)
+            .info_response("{}");
+        let config = Config::embedded();
+        let settings = Settings::default();
+        let ctx = Context {
+            platform: &platform,
+            config: &config,
+            settings: &settings,
+        };
+        let dir = winpath::parent(&fixtures::fivem_exe()).unwrap().to_string();
+        let join = || {
+            assert_eq!(play(&ctx, &[], &mut |_| {}).unwrap(), PlayOutcome::Started);
+            platform.game_settings(&dir).unwrap()
+        };
+        let updated = join();
+        assert_eq!(updated["SavedBuildNumber"], "3788");
+        assert_eq!(updated["DefaultBuild"], "3889");
+        assert_eq!(updated["PureLevel"], "2");
+        assert_eq!(
+            updated["PoolSizesIncrease"],
+            r#"{"FragmentStore":25000,"TxdStore":6000}"#
+        );
+        assert_eq!(join(), updated);
+        let new_profile = join();
+        assert_eq!(new_profile["DefaultBuild"], "3751");
+        assert_eq!(new_profile["PoolSizesIncrease"], "{}");
+    }
+
+    #[test]
+    fn an_incomplete_first_reply_never_overrides_part_of_the_fallback() {
+        let platform = all_running()
+            .info_response("{}")
+            .info_response(r#"{"vars":{"sv_pureLevel":"2","sv_enforceGameBuild":"3407"}}"#);
+        assert_eq!(run(&platform, &[]).0, PlayOutcome::Started);
+        let dir = winpath::parent(&fixtures::fivem_exe()).unwrap().to_string();
+        let values = platform.game_settings(&dir).unwrap();
+        assert_eq!(values["SavedBuildNumber"], "3751");
+        assert_eq!(values["PureLevel"], "1");
     }
 
     #[test]

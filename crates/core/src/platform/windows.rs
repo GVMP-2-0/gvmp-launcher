@@ -505,6 +505,10 @@ impl Platform for WindowsPlatform {
         plain_http(endpoint, request, PLAIN_HTTP_TIMEOUT)
     }
 
+    fn server_info(&self, endpoint: &str) -> Option<super::ServerInfo> {
+        super::server_info::fetch(endpoint)
+    }
+
     fn start(&self, exe: &str, args: &[String]) -> Result<(), PlatformError> {
         shell_execute(exe, args, winpath::parent(exe), false).map(|_| ())
     }

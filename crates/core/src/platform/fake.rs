@@ -1,4 +1,4 @@
-use std::collections::{HashMap, HashSet};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::Mutex;
 
 use super::{
@@ -35,6 +35,7 @@ struct World {
     ports: HashSet<u16>,
     local: HashMap<(u16, String), String>,
     http_status: Option<u16>,
+    info_responses: VecDeque<String>,
     slept_ms: u64,
     scheduled: Vec<(u64, Effect)>,
     calls: Vec<String>,
@@ -118,6 +119,15 @@ impl FakePlatform {
 
     pub fn settings_unavailable(mut self) -> Self {
         self.settings_unavailable = true;
+        self
+    }
+
+    pub fn info_response(self, body: &str) -> Self {
+        self.world
+            .lock()
+            .unwrap()
+            .info_responses
+            .push_back(body.to_string());
         self
     }
 
@@ -555,6 +565,27 @@ impl Platform for FakePlatform {
         Some(PlainReply {
             connect_ms: if self.slow_http { 1040 } else { 20 },
             status,
+        })
+    }
+
+    fn server_info(&self, endpoint: &str) -> Option<super::ServerInfo> {
+        let response = self.plain_http(
+            endpoint,
+            &PlainRequest {
+                method: "GET",
+                path: "/info.json".into(),
+                user_agent: crate::launch::CLIENT_AGENT.into(),
+                body: None,
+            },
+        )?;
+        if response.status != Some(200) {
+            return None;
+        }
+        let body = self.world.lock().unwrap().info_responses.pop_front();
+        Some(super::ServerInfo {
+            elapsed_ms: response.connect_ms,
+            settings: body
+                .and_then(|raw| crate::config::ClientSettings::from_info_json(raw.as_bytes())),
         })
     }
 

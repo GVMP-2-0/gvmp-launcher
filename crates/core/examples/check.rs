@@ -27,7 +27,12 @@ fn main() {
             println!("{label}: {:?}", reply.map(|reply| reply.connect_ms));
         };
         connect("connect before (ms)");
-        println!("prepared: {}", launch::preconnect(&platform, endpoint));
+        let preparation = launch::preconnect(&platform, endpoint);
+        println!("prepared: {}", preparation.ready);
+        match preparation.settings {
+            Some(profile) => println!("info.json: {profile:?}"),
+            None => println!("No valid server profile. The launcher will use fallback settings."),
+        }
         connect("connect after (ms)");
         return;
     }

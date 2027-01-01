@@ -4,12 +4,14 @@
 
 | Bestandteil | Ort | Lizenz |
 |---|---|---|
-| Schrift „Oxanium“ | `src/assets/fonts/` | SIL Open Font License 1.1, siehe `licenses/OFL-Oxanium.txt` |
+| Schrift „Jost“ | `src/assets/fonts/jost-600.woff2` | SIL Open Font License 1.1, siehe `licenses/OFL-Jost.txt` |
+| Schrift „Inter“ | `src/assets/fonts/inter-latin-wght-normal.woff2` | SIL Open Font License 1.1, siehe `licenses/OFL-Inter.txt` |
 
 ## Nicht von der MIT-Lizenz erfasst
 
 - **Name, Logo und Icon von GVMP** (`src/assets/img/logo.png`, `src/assets/img/icon.png`, `src-tauri/icons/`). Sie bleiben GVMP vorbehalten. Wer den Launcher für einen anderen Server weiterverwendet, ersetzt sie bitte durch eigene.
 - **Hintergrundbild** (`src/assets/img/background.webp`). Es zeigt eine Szene aus Grand Theft Auto V. Die Rechte am Spiel liegen bei Rockstar Games. Für eigene Ableger bitte ebenfalls ersetzen.
+- **Vordergrundsilhouette der GVMP-Webseite** (`src/assets/img/skyline-overlook.svg`). Für eigene Ableger bitte durch ein eigenes Motiv ersetzen.
 
 ## Über Paketmanager eingebunden
 

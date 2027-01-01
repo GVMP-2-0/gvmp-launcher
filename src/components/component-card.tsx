@@ -2,6 +2,7 @@ import {
   AudioLines,
   CircleAlert,
   CircleCheck,
+  Folder,
   Gamepad2,
   Headphones,
   LoaderCircle,
@@ -55,7 +56,7 @@ const icons: Record<ComponentId, LucideIcon> = {
 };
 
 const frame: Record<Tone, string> = {
-  ready: "border-success/25",
+  ready: "border-white/[0.07]",
   busy: "border-primary/40",
   error: "border-destructive/50",
   warning: "border-warning/35",
@@ -64,7 +65,7 @@ const frame: Record<Tone, string> = {
 };
 
 const tile: Record<Tone, string> = {
-  ready: "bg-success/15 text-success",
+  ready: "bg-primary-light/10 text-primary-light",
   busy: "bg-primary/15 text-primary",
   error: "bg-destructive/20 text-red-400",
   warning: "bg-warning/15 text-warning",
@@ -115,6 +116,7 @@ export function ComponentCard({
   const direct = offered.filter((action) => !action.startsWith("open_"));
   const stacked = offered.length > 1;
   const cancellable = busy?.phase === "preparing" || busy?.phase === "downloading";
+  const description = state.voice_version ? statusText(state) : componentPurpose[state.id];
 
   const renderAction = (action: Action, primary: boolean) => (
     <Button
@@ -133,42 +135,42 @@ export function ComponentCard({
       data-testid={`card-${state.id}`}
       data-tone={tone}
       className={cn(
-        "animate-fade-up rounded-xl border bg-black/55 px-4 py-3 backdrop-blur-md transition-colors",
+        "flex flex-auto animate-fade-up flex-col justify-center rounded-xl border bg-white/[0.035] px-4 py-2 transition-colors",
         frame[tone],
       )}
       style={{ animationDelay: `${index * 45}ms` }}
     >
       <div className="flex items-center gap-3.5">
-        <div className={cn("flex h-10 w-10 shrink-0 items-center justify-center rounded-lg", tile[tone])}>
-          <Icon className="h-5 w-5" strokeWidth={1.9} />
+        <div className={cn("flex h-11 w-11 shrink-0 items-center justify-center rounded-lg", tile[tone])}>
+          <Icon className="h-[22px] w-[22px]" strokeWidth={1.8} />
         </div>
 
         <div className="min-w-0 flex-1">
-          <div className="flex items-baseline gap-2">
-            <h2 className="shrink-0 text-[15px] font-semibold leading-tight">{componentNames[state.id]}</h2>
-            <p className="truncate text-xs text-muted-foreground">{componentPurpose[state.id]}</p>
-          </div>
+          <h2 className="font-display text-[18px] font-semibold leading-tight">{componentNames[state.id]}</h2>
 
-          {isReady && (
-            <p className="mt-1 flex items-center gap-1.5 text-[13px]">
-              <CircleCheck className="h-3.5 w-3.5 shrink-0 text-success" />
-              <span className="shrink-0 font-medium text-success">{statusText(state)}</span>
-              {optionalInstall && state.voice_version ? (
-                <span className="text-xs text-muted-foreground">Verfügbar · {state.voice_version.target}</span>
-              ) : summary ? (
-                <span data-testid={`detail-${state.id}`} className="truncate text-xs text-muted-foreground/80">
-                  {summary}
-                </span>
+          {isReady && !warning && (
+            <p className="mt-1 truncate text-[13px] leading-[18px] text-muted-foreground">
+              {summary ? (
+                <span data-testid={`detail-${state.id}`}>{summary}</span>
+              ) : state.detail && !optionalInstall ? (
+                <Concealed
+                  data-testid={`detail-${state.id}`}
+                  className="w-full truncate"
+                  title={state.detail}
+                  cover={
+                    <>
+                      {description}
+                      <Folder className="ml-2 inline h-3.5 w-3.5 text-muted-foreground/70" />
+                    </>
+                  }
+                >
+                  {state.detail}
+                </Concealed>
               ) : (
-                state.detail && (
-                  <Concealed
-                    data-testid={`detail-${state.id}`}
-                    className="truncate text-xs text-muted-foreground/80"
-                    title={state.detail}
-                  >
-                    {state.detail}
-                  </Concealed>
-                )
+                <>
+                  {description}
+                  {optionalInstall && state.voice_version && ` · Verfügbar: ${state.voice_version.target}`}
+                </>
               )}
             </p>
           )}
@@ -217,6 +219,12 @@ export function ComponentCard({
           {notice && !isReady && !busy && <p className="mt-1 text-[13px] leading-snug text-warning">{notice}</p>}
         </div>
 
+        {isReady && !warning && !offered.length && (
+          <span className="flex shrink-0 items-center gap-1.5 text-[13px] font-medium text-success">
+            <CircleCheck className="h-4 w-4" />
+            {cardTexts.ready}
+          </span>
+        )}
         {cancellable && (
           <Button variant="ghost" data-testid={`cancel-${state.id}`} onClick={onCancel}>
             {cardTexts.cancel}
@@ -233,7 +241,7 @@ export function ComponentCard({
       {isReady && extra}
 
       {stacked && (
-        <div className="mt-3 flex flex-wrap items-center gap-2 pl-[54px]">
+        <div className="mt-2 flex flex-wrap items-center gap-2">
           {stores.length > 0 && <span className="text-xs text-muted-foreground">{cardTexts.storePrefix}</span>}
           {stores.map((action) => renderAction(action, true))}
           {stores.length > 0 && direct.length > 0 && <span className="mx-1 h-4 w-px bg-white/15" />}

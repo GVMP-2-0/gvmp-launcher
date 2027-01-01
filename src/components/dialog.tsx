@@ -23,7 +23,7 @@ export function Dialog({ title, testId, wide = false, onClose, children, footer 
 
   return (
     <div
-      className="absolute inset-0 z-40 flex animate-fade-in items-center justify-center bg-black/70 backdrop-blur-sm"
+      className="absolute inset-0 z-40 flex animate-fade-in items-center justify-center bg-background/80 backdrop-blur-sm"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) {
           onClose();
@@ -36,11 +36,11 @@ export function Dialog({ title, testId, wide = false, onClose, children, footer 
         aria-label={title}
         data-testid={testId}
         className={cn(
-          "scrollbar-thin max-h-[calc(100%-4rem)] animate-fade-up overflow-y-auto rounded-xl border border-white/10 bg-[#151210] p-6 shadow-2xl",
-          wide ? "w-[540px]" : "w-[460px]",
+          "scrollbar-thin max-h-[calc(100%-3rem)] animate-fade-up overflow-y-auto rounded-xl border border-white/10 bg-muted p-6 shadow-2xl",
+          wide ? "w-[584px]" : "w-[460px]",
         )}
       >
-        <h2 className="text-lg font-semibold leading-tight">{title}</h2>
+        <h2 className="font-display text-2xl font-semibold leading-tight">{title}</h2>
         <div className="mt-3 text-sm leading-relaxed text-foreground/80">{children}</div>
         <div className="mt-6 flex flex-wrap justify-end gap-2">{footer}</div>
       </div>

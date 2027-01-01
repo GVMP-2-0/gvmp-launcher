@@ -3,50 +3,34 @@
 @tailwind utilities;
 
 @font-face {
-  font-family: "Oxanium";
-  src: url("./assets/fonts/Oxanium-Regular.woff2") format("woff2");
-  font-weight: 400;
+  font-family: "Inter";
+  src: url("./assets/fonts/inter-latin-wght-normal.woff2") format("woff2");
+  font-weight: 100 900;
   font-style: normal;
   font-display: block;
 }
 
 @font-face {
-  font-family: "Oxanium";
-  src: url("./assets/fonts/Oxanium-Medium.woff2") format("woff2");
-  font-weight: 500;
-  font-style: normal;
-  font-display: block;
-}
-
-@font-face {
-  font-family: "Oxanium";
-  src: url("./assets/fonts/Oxanium-SemiBold.woff2") format("woff2");
+  font-family: "Jost";
+  src: url("./assets/fonts/jost-600.woff2") format("woff2");
   font-weight: 600;
-  font-style: normal;
-  font-display: block;
-}
-
-@font-face {
-  font-family: "Oxanium";
-  src: url("./assets/fonts/Oxanium-ExtraBold.woff2") format("woff2");
-  font-weight: 800;
   font-style: normal;
   font-display: block;
 }
 
 @layer base {
   :root {
-    --background: 20 14.3% 4.1%;
-    --foreground: 60 9.1% 97.8%;
-    --primary: 27 95% 50%;
-    --primary-dark: 12 100% 54%;
-    --primary-light: 18 99% 56%;
-    --primary-foreground: 60 9.1% 97.8%;
-    --muted: 12 6.5% 15.1%;
-    --muted-foreground: 24 5.4% 63.9%;
-    --border: 12 6.5% 15.1%;
-    --success: 142 69% 45%;
-    --warning: 38 92% 55%;
+    --background: 266 29% 9.4%;
+    --foreground: 31 54% 92.4%;
+    --primary: 24 100% 61.8%;
+    --primary-dark: 22 96% 59%;
+    --primary-light: 21 86% 74%;
+    --primary-foreground: var(--background);
+    --muted: 269 21% 15%;
+    --muted-foreground: 295 9% 77%;
+    --border: 274 13% 24%;
+    --success: 157 55% 67%;
+    --warning: 39 96% 70%;
     --destructive: 0 72.2% 50.6%;
     --radius: 0.75rem;
     color-scheme: dark;
@@ -75,8 +59,113 @@
     cursor: default;
   }
 
+  button:focus-visible {
+    outline: 2px solid hsl(var(--foreground));
+    outline-offset: 2px;
+  }
+
   img {
     -webkit-user-drag: none;
+  }
+}
+
+@layer components {
+  .landscape {
+    position: absolute;
+    inset: 0 -28px auto 0;
+    height: 448px;
+    background: linear-gradient(to bottom, hsl(var(--background)) 3%, #33253c 32%, #6b4558 80%);
+    mask-image: linear-gradient(to right, black 76%, transparent);
+    pointer-events: none;
+    isolation: isolate;
+  }
+
+  .landscape::before,
+  .landscape::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+  }
+
+  .landscape::before {
+    background: url("./assets/img/background.webp") 55% 140px / 740px auto no-repeat;
+    mask-image: linear-gradient(transparent 32%, black 60%, black 82%, #0007);
+  }
+
+  .landscape::after {
+    background: hsl(var(--background));
+    mask: url("./assets/img/skyline-overlook.svg") left bottom / 480px auto no-repeat;
+  }
+
+  .eyebrow {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    color: #e1d3f7;
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.24em;
+  }
+
+  .eyebrow::before,
+  .eyebrow::after {
+    content: "";
+    width: 52px;
+    height: 1px;
+    background: linear-gradient(to right, transparent, hsl(var(--primary) / 0.85));
+  }
+
+  .eyebrow::after {
+    transform: scaleX(-1);
+  }
+
+  .concealed {
+    display: inline-grid;
+    max-width: 100%;
+    vertical-align: bottom;
+    cursor: help;
+  }
+
+  .concealed > span {
+    grid-area: 1 / 1;
+    min-width: 0;
+  }
+
+  .concealed.truncate > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .concealed-value,
+  .concealed:is(:hover, :focus-visible) .concealed-label {
+    visibility: hidden;
+  }
+
+  .concealed:is(:hover, :focus-visible) .concealed-value {
+    visibility: visible;
+  }
+
+  .concealed:hover:not(:focus-visible) > span {
+    transition: visibility 0s 300ms;
+  }
+
+  code.concealed {
+    position: relative;
+  }
+
+  code.concealed .concealed-value {
+    position: absolute;
+    bottom: 100%;
+    left: 0;
+    width: max-content;
+    max-width: 280px;
+    overflow-wrap: anywhere;
+    @apply rounded-md border border-white/10 bg-background px-2 py-1 shadow-lg;
+  }
+
+  code.concealed:is(:hover, :focus-visible) .concealed-label {
+    visibility: visible;
   }
 }
 
@@ -94,10 +183,10 @@
     border-radius: 999px;
   }
 
-  .text-gradient {
-    background-image: linear-gradient(to top, hsl(var(--primary-dark)), hsl(var(--primary-light)));
-    -webkit-background-clip: text;
-    background-clip: text;
-    color: transparent;
+  @media (prefers-reduced-motion: reduce) {
+    .animate-fade-up,
+    .animate-fade-in {
+      animation: none;
+    }
   }
 }

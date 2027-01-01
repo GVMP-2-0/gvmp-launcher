@@ -20,7 +20,8 @@ export default {
         destructive: token("destructive"),
       },
       fontFamily: {
-        sans: ["Oxanium", "Segoe UI", "system-ui", "sans-serif"],
+        sans: ["Inter", "Segoe UI", "system-ui", "sans-serif"],
+        display: ["Jost", "Inter", "sans-serif"],
       },
       borderRadius: {
         xl: "var(--radius)",

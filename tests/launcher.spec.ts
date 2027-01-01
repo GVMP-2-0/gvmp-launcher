@@ -1,5 +1,46 @@
 import { expect, test } from "@playwright/test";
 
+for (const scenario of ["ready", "fresh", "progress"]) {
+  test(`${scenario} fits all five checks in the launcher window`, async ({ page }) => {
+    await page.goto(`/?scenario=${scenario}`);
+    if (scenario === "progress") {
+      await expect(page.getByTestId("card-teamspeak").getByRole("progressbar")).toBeVisible();
+    }
+    await page.evaluate(() => document.fonts.ready);
+    for (const id of ["gta", "fivem", "teamspeak", "voice_plugin", "discord"]) {
+      await expect(page.getByTestId(`card-${id}`)).toBeInViewport({ ratio: 1 });
+    }
+    await expect(page.getByTestId("play")).toBeInViewport({ ratio: 1 });
+  });
+}
+
+test("private details are masked until hovered or focused and remain easy to copy", async ({ page }) => {
+  await page.goto("/?scenario=ready");
+  const name = page.getByText("Mara Lindner", { exact: true });
+  const path = page.getByText(/SteamLibrary/);
+  const id = page.getByTestId("teamspeak-id");
+  const value = id.getByText(/^A+=$/);
+  await expect(id).toBeVisible();
+  await expect(name).toBeHidden();
+  await expect(path).toBeHidden();
+  await expect(value).toBeHidden();
+  await id.hover();
+  await expect(value).toBeVisible();
+  await page.getByTestId("teamspeak-id-copy").click();
+  await expect(value).toBeHidden();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(await value.textContent());
+  await page.getByTestId("detail-discord").locator("[data-concealed]").hover();
+  await expect(name).toBeVisible();
+  await page.mouse.move(0, 0);
+  await expect(name).toBeHidden();
+  await page.getByTestId("link-help").focus();
+  await page.keyboard.press("Tab");
+  await expect(page.getByTestId("detail-gta")).toBeFocused();
+  await expect(path).toBeVisible();
+  await page.keyboard.press("Tab");
+  await expect(path).toBeHidden();
+});
+
 for (const [scenario, hint] of [
   ["fivem-restart-required", "Beende FiveM über das Spielmenü"],
   ["fivem-settings-failed", "FiveM.app\\CitizenFX.ini"],

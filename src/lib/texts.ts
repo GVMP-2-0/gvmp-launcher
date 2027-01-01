@@ -30,11 +30,11 @@ export const componentNames: Record<ComponentId, string> = {
 };
 
 export const componentPurpose: Record<ComponentId, string> = {
-  gta: "Das Grundspiel in der Legacy-Version.",
-  fivem: "Darüber verbindest du dich mit GVMP.",
-  teamspeak: "Unser Sprachchat läuft über TeamSpeak 3.",
-  voice_plugin: "Verbindet TeamSpeak mit dem Spiel.",
-  discord: "Dein Discord-Konto weist dich beim Verbinden aus.",
+  gta: "Grundspiel in der Legacy-Version",
+  fivem: "Verbindung zum GVMP-Server",
+  teamspeak: "Sprachchat für GVMP",
+  voice_plugin: "Verbindet TeamSpeak mit dem Spiel",
+  discord: "Anmeldung beim Spielstart",
 };
 
 export function statusText(state: ComponentState): string {
@@ -42,7 +42,7 @@ export function statusText(state: ComponentState): string {
     if (state.voice_version) {
       return state.voice_version.installed ? `Version ${state.voice_version.installed}` : "Version unbekannt";
     }
-    return "Bereit";
+    return cardTexts.ready;
   }
   switch (state.reason) {
     case "enhanced_only":
@@ -282,14 +282,15 @@ export const dialogTexts = {
 };
 
 export const cardTexts = {
+  ready: "Bereit",
   cancel: "Abbrechen",
   retry: "Erneut versuchen",
   storePrefix: "Installieren über",
 };
 
 export const headerTexts = {
-  title: "Was du zum Spielen brauchst",
-  subtitle: "Der Launcher prüft alles und hilft dir beim Installieren.",
+  title: "Spielvorbereitung",
+  eyebrow: "GTA 5 Roleplay auf FiveM",
 };
 
 export const linkLabels: Record<LinkKey, string> = {

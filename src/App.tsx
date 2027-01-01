@@ -1,7 +1,6 @@
 import { Download, Globe, LifeBuoy, MessageCircle, type LucideIcon } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
-import background from "./assets/img/background.webp";
 import logo from "./assets/img/logo.png";
 import { AttentionDialog } from "./components/attention-dialog";
 import { ComponentCard } from "./components/component-card";
@@ -17,8 +16,9 @@ import { TeamspeakId } from "./components/teamspeak-id";
 import { TitleBar } from "./components/title-bar";
 import { useLauncher } from "./hooks/use-launcher";
 import type { Backend } from "./lib/backend";
+import { cn } from "./lib/format";
 import { isUpdating } from "./lib/launcher";
-import { headerTexts, identityTexts, linkLabels, updateText } from "./lib/texts";
+import { headerTexts, identityTexts, linkLabels, playTexts, updateText } from "./lib/texts";
 import type { ComponentId, Identity, LinkKey, UpdateStatus } from "./lib/types";
 
 interface AppProps {
@@ -49,7 +49,7 @@ function identityView(id: ComponentId, identity: Identity | null, onLink: () => 
     return {
       summary: (
         <>
-          {identityTexts.discordSignedIn} <Concealed>{identity.discord.name}</Concealed>
+          {identityTexts.discordSignedIn} <Concealed title={identity.discord.name}>{identity.discord.name}</Concealed>
         </>
       ),
     };
@@ -71,35 +71,34 @@ export function App({ backend }: AppProps) {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const { update, play } = launcher;
   const updating = isUpdating(update);
-  const gta = launcher.launcher?.components.find((component) => component.id === "gta");
+  const components = launcher.launcher?.components ?? [];
+  const gta = components.find((component) => component.id === "gta");
+  const ready = components.filter((component) => component.status === "ready").length;
   const otherDialog =
     settingsOpen || play.attention !== null || launcher.session !== null || launcher.discordHelp !== "closed";
 
   return (
     <main className="relative h-full w-full overflow-hidden bg-background">
-      <img
-        src={background}
-        alt=""
-        className="absolute inset-y-0 left-[-72%] h-full w-[180%] max-w-none object-cover"
-      />
-      <div className="absolute inset-0 bg-gradient-to-r from-background/20 via-background/70 to-background/90" />
-      <div className="absolute inset-0 bg-gradient-to-t from-background/85 via-background/10 to-background/55" />
-
       <TitleBar
+        version={launcher.version}
         onSettings={() => setSettingsOpen(true)}
         onMinimize={() => void backend.minimize()}
         onClose={() => void backend.close()}
       />
 
-      <div className="absolute inset-0 flex pt-10">
-        <aside className="flex w-[372px] shrink-0 flex-col justify-between px-9 pb-7 pt-10">
-          <img src={logo} alt="GVMP – German Roleplay" className="w-[264px] drop-shadow-[0_8px_24px_rgba(0,0,0,0.6)]" />
+      <div className="flex h-full">
+        <aside className="relative flex w-[480px] shrink-0 flex-col items-center justify-between pb-6 pt-20">
+          <div className="landscape" aria-hidden />
+          <div className="relative flex flex-col items-center gap-5">
+            <p className="eyebrow">{headerTexts.eyebrow}</p>
+            <img src={logo} alt="GVMP – German Roleplay" className="w-[286px] drop-shadow-[0_6px_15px_rgba(23,17,31,0.5)]" />
+          </div>
 
-          <div className="flex flex-col gap-6">
+          <div className="relative flex w-[344px] flex-col gap-5">
             {update && (
               <div
                 data-testid="update-banner"
-                className="animate-fade-up rounded-lg border border-primary/40 bg-black/65 px-4 py-2.5 text-center text-[13px] leading-snug backdrop-blur-md"
+                className="animate-fade-up rounded-lg border border-primary/40 bg-background/90 px-4 py-2.5 text-center text-[13px] leading-snug backdrop-blur-md"
               >
                 {updateText(update)}
                 {updating && <ProgressBar value={updateProgress(update)} className="mt-2" />}
@@ -116,39 +115,52 @@ export function App({ backend }: AppProps) {
               </div>
             )}
             <PlayPanel
-              launcher={launcher.launcher}
+              canPlay={Boolean(launcher.launcher?.can_play)}
+              remaining={launcher.launcher ? components.length - ready : null}
               play={play}
               updating={updating}
               installing={launcher.busy}
               onPlay={() => void launcher.startPlay()}
             />
-            <nav className="flex items-center justify-between border-t border-white/10 pt-4">
-              <div className="flex gap-1">
-                {links.map(({ key, icon: Icon }) => (
-                  <button
-                    key={key}
-                    type="button"
-                    data-testid={`link-${key}`}
-                    onClick={() => void backend.openLink(key)}
-                    className="flex h-8 items-center gap-1.5 rounded-md px-2 text-[13px] text-foreground/70 transition hover:bg-white/10 hover:text-foreground"
-                  >
-                    <Icon className="h-3.5 w-3.5" />
-                    {linkLabels[key]}
-                  </button>
-                ))}
-              </div>
-              <span className="text-xs text-foreground/40">{launcher.version && `v${launcher.version}`}</span>
+            <nav className="flex items-center justify-center gap-5 border-t border-white/10 pt-3">
+              {links.map(({ key, icon: Icon }) => (
+                <button
+                  key={key}
+                  type="button"
+                  data-testid={`link-${key}`}
+                  onClick={() => void backend.openLink(key)}
+                  className="flex h-8 items-center gap-2 rounded-md px-2 text-[13px] font-medium text-muted-foreground transition hover:text-foreground"
+                >
+                  <Icon className="h-3.5 w-3.5" />
+                  {linkLabels[key]}
+                </button>
+              ))}
             </nav>
           </div>
         </aside>
 
-        <section className="flex min-w-0 flex-1 flex-col pb-6 pl-2 pr-6 pt-6">
-          <header className="mb-4 px-1">
-            <h1 className="text-xl font-semibold leading-tight">{headerTexts.title}</h1>
-            <p className="mt-0.5 text-[13px] text-foreground/65">{headerTexts.subtitle}</p>
+        <section className="flex min-w-0 flex-1 flex-col px-9 pb-9 pt-[72px]">
+          <header className="mb-5">
+            <div className="flex items-baseline justify-between">
+              <h1 className="font-display text-[30px] font-semibold leading-tight tracking-[-0.015em]">{headerTexts.title}</h1>
+              {launcher.launcher && (
+                <span className="text-[13px] font-medium text-muted-foreground">{playTexts.progress(ready, components.length)}</span>
+              )}
+            </div>
+            <div className="mt-4 flex gap-1.5" aria-hidden>
+              {components.map((component) => (
+                <div
+                  key={component.id}
+                  className={cn(
+                    "h-1 flex-1 rounded-full transition-colors duration-300",
+                    component.status === "ready" ? "bg-primary-light" : "bg-white/15",
+                  )}
+                />
+              ))}
+            </div>
           </header>
-          <div className="scrollbar-thin -mr-2 flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto pr-2">
-            {launcher.launcher?.components.map((component, index) => (
+          <div className="scrollbar-thin -mr-3 flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto pr-3">
+            {components.map((component, index) => (
               <ComponentCard
                 key={component.id}
                 index={index}

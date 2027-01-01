@@ -44,7 +44,7 @@ Der Launcher öffnet den Server über die Windows-Shell und wertet neue Einträg
 
 ## Datenschutz und Support
 
-Einstellungen liegen im Windows-Benutzerprofil. Die Anzeige von Ordnerpfaden, Discord-Name und TeamSpeak-ID ist zunächst unscharf. Wenn du kurz mit der Maus darüber bleibst, wird sie lesbar. Die Kontodaten dienen der lokalen Anzeige. Über den Zugang zum Spiel entscheidet der Server.
+Einstellungen liegen im Windows-Benutzerprofil. Ordnerpfade, Discord-Name und TeamSpeak-ID bleiben zunächst verborgen. Halte die Maus kurz über die Zeile mit dem Ordnersymbol oder die Punkte, um den jeweiligen Wert zu sehen. Mit der Tabulatortaste kannst du ihn ebenfalls einblenden. Die Kontodaten dienen der lokalen Anzeige. Über den Zugang zum Spiel entscheidet der Server.
 
 Unter **Einstellungen → Diagnose kopieren** kannst du einen Bericht für den [Support](https://gvmp.de/ticket) erstellen. Er enthält die Launcher-Version, den Status der Komponenten, bekannte Voice-Versionen, Einstellungen zum Verbindungsaufbau und Fehlercodes. Der Bericht enthält keine Namen, Kontokennungen, Logzeilen oder Dateipfade. Du entscheidest, ob du ihn weitergibst.
 

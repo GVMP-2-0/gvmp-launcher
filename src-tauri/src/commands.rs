@@ -71,6 +71,10 @@ pub async fn install(
     let shared = state.inner().clone();
     let cancel = CancelFlag::default();
     {
+        let _launch = shared
+            .game_started
+            .try_lock()
+            .map_err(|_| InstallError::InstallerFailed("launcher busy".to_string()))?;
         let mut installs = shared.installs.lock().unwrap();
         if installs.contains_key(&id) {
             return Err(InstallError::InstallerFailed("already running".to_string()));
@@ -172,9 +176,10 @@ pub async fn play(
     ignore: Vec<Attention>,
 ) -> Result<PlayOutcome, String> {
     let shared = state.inner().clone();
-    if shared.playing.swap(true, Ordering::SeqCst) {
-        return Err("already starting".to_string());
-    }
+    let mut game_started = shared
+        .game_started
+        .try_lock()
+        .map_err(|_| "launcher busy")?;
     let generation = shared.launch_generation.fetch_add(1, Ordering::SeqCst) + 1;
     let worker = shared.clone();
     let emitter = app.clone();
@@ -198,11 +203,12 @@ pub async fn play(
         Ok::<_, String>((outcome, logs.zip(mark).zip(game_dir)))
     })
     .await;
-    shared.playing.store(false, Ordering::SeqCst);
     let (outcome, watch) = result??;
     if outcome != PlayOutcome::Started {
         return Ok(outcome);
     }
+    *game_started = true;
+    drop(game_started);
 
     let _ = window.minimize();
     let settings = shared.settings();

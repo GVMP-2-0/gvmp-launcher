@@ -20,7 +20,7 @@ tauri-plugin-dialog = "2"
 tauri-plugin-single-instance = "2"
 tauri-plugin-updater = { version = "2", default-features = false, features = ["native-tls"] }
 reqwest = { version = "0.13", default-features = false, features = ["native-tls"] }
-tokio = { version = "1", features = ["time"] }
+tokio = { version = "1", features = ["sync", "time"] }
 
 [features]
 custom-protocol = ["tauri/custom-protocol"]

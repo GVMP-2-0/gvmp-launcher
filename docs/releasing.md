@@ -85,6 +85,8 @@ Beim Wechsel von 0.1.7 oder älter zu Stable oder der ersten neuen Beta ist ein 
 
 ## Wiederherstellung
 
+Der Launcher löscht die vorherige EXE erst, wenn die Oberfläche den ersten Komponentenstatus angezeigt hat. Kommt vorher ein weiteres Update, bleibt die vorhandene `.old` erhalten. Der Launcher legt die noch nicht bestätigte Version vorübergehend als `.old.pending` ab.
+
 Scheitert ein Update vor dem Ersetzen der EXE, bleibt die vorhandene Version erhalten. Falls die neue Oberfläche nicht startet, beende den Launcher und prüfe, ob die vorherige EXE mit der Endung `.old` noch vorhanden ist. Sichere die fehlerhafte EXE unter einem anderen Namen und stelle die vorherige Datei unter ihrem ursprünglichen Namen wieder her.
 
 Für eine Korrektur an bereits ausgelieferten Versionen erstelle einen neuen Release mit höherer Versionsnummer und neuer Signatur. Ersetze keine bereits veröffentlichten Dateien eines Tags.

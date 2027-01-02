@@ -4,12 +4,15 @@ import { useEffect, useState } from "react";
 import type { SessionState } from "../hooks/use-launcher";
 import { dialogTexts, sessionTexts } from "../lib/texts";
 import { Button } from "./button";
+import { Diagnostics } from "./diagnostics";
 import { Dialog } from "./dialog";
 
 const TICK_MS = 250;
 
 interface SessionDialogProps {
   session: SessionState;
+  diagnostics: string;
+  onRetry?: () => void;
   onCancel: () => void;
   onDismiss: () => void;
 }
@@ -27,8 +30,10 @@ function useSecondsLeft(until: number | null): number {
   return until === null ? 0 : Math.max(0, Math.ceil((until - now) / 1000));
 }
 
-export function SessionDialog({ session, onCancel, onDismiss }: SessionDialogProps) {
+export function SessionDialog({ session, diagnostics, onCancel, onDismiss, onRetry }: SessionDialogProps) {
   const failed = session.stage === "failed";
+  const retry =
+    failed && (session.outcome === "server_starting" || session.outcome === "server_info_failed") && onRetry;
   const seconds = useSecondsLeft(failed ? null : session.until);
   const blocked = session.stage === "close_blocked";
   const text = failed ? session.message : session.stage === "lost" ? sessionTexts.lost(seconds) : sessionTexts[session.stage];
@@ -41,9 +46,16 @@ export function SessionDialog({ session, onCancel, onDismiss }: SessionDialogPro
       onClose={failed ? onDismiss : () => undefined}
       footer={
         failed ? (
-          <Button variant="primary" data-testid="session-dismiss" onClick={onDismiss}>
-            {dialogTexts.close}
-          </Button>
+          <>
+            <Button variant={retry ? "ghost" : "primary"} data-testid="session-dismiss" onClick={onDismiss}>
+              {dialogTexts.close}
+            </Button>
+            {retry && (
+              <Button variant="primary" onClick={retry}>
+                {sessionTexts.retry}
+              </Button>
+            )}
+          </>
         ) : (
           <Button data-testid="session-cancel" onClick={onCancel}>
             {sessionTexts.cancel}
@@ -61,6 +73,7 @@ export function SessionDialog({ session, onCancel, onDismiss }: SessionDialogPro
         />
         <span data-testid="session-text">{text}</span>
       </p>
+      {failed && <Diagnostics report={diagnostics} />}
     </Dialog>
   );
 }

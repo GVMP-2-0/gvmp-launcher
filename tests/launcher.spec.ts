@@ -66,9 +66,51 @@ for (const [scenario, hint] of [
 test("the first failed connection has its own message and can be dismissed", async ({ page }) => {
   await page.goto("/?scenario=join-failed");
   await expect(page.getByTestId("session-text")).toContainText("Anmeldung");
+  await expect(page.getByRole("button", { name: "Erneut verbinden" })).toHaveCount(0);
   await page.getByTestId("session-dismiss").click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(page.getByTestId("play")).toBeEnabled();
+});
+
+for (const [scenario, hint] of [
+  ["server-info-failed", "Serverdaten nicht laden"],
+  ["server-starting", "GVMP-Server startet"],
+] as const) {
+  test(`${scenario} lets the player copy a report and try again`, async ({ page }) => {
+    await page.goto(`/?scenario=${scenario}`);
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toContainText(hint);
+    await expect(dialog.getByTestId("copy-diagnostics")).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(dialog.getByTestId("copy-diagnostics")).toHaveText("Diagnose kopiert");
+    const report = await page.evaluate(() => navigator.clipboard.readText());
+    expect(report).toContain(`session=${scenario.replaceAll("-", "_")}`);
+    expect(report).not.toMatch(/Mara|AAAAAAA|Spieler|SteamLibrary|\\|OnConnectionError/);
+    await page.keyboard.press("Tab");
+    await expect(dialog.getByTestId("session-dismiss")).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(dialog.getByRole("button", { name: "Erneut verbinden" })).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(dialog).toHaveCount(0);
+    await expect(page.getByTestId("play")).toBeDisabled();
+    await expect(page.getByTestId("play-note")).toContainText("FiveM startet");
+  });
+}
+
+test("Escape dismisses a failed join but leaves a pending rejoin alone", async ({ page }) => {
+  await page.goto("/?scenario=server-starting");
+  await expect(page.getByTestId("session-failed")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.getByTestId("play")).toBeEnabled();
+
+  await page.goto("/?scenario=rejoin");
+  const cancel = page.getByTestId("session-cancel");
+  await expect(cancel).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(cancel).toBeVisible();
+  await cancel.click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
 });
 
 test("a failed Discord restart keeps the dialog open instead of sending a second game link", async ({ page }) => {

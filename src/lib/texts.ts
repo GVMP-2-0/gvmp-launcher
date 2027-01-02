@@ -249,6 +249,7 @@ export const sessionTexts = {
   waiting_for_server: "Warte, bis der Server wieder erreichbar ist. Du musst nichts tun.",
   starting: "Der Launcher bereitet die Verbindung zu FiveM vor …",
   failedTitle: "Verbindung fehlgeschlagen",
+  retry: "Erneut verbinden",
   cancel: "Nicht neu verbinden",
 };
 

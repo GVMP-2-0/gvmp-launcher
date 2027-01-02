@@ -14,7 +14,6 @@ interface PlayPanelProps {
 }
 
 export function PlayPanel({ canPlay, remaining, play, updating, installing, onPlay }: PlayPanelProps) {
-  const enabled = canPlay && !play.running && !updating && !installing;
   let note: string;
   let noteTone = "text-foreground/70";
   if (play.running) {
@@ -40,12 +39,12 @@ export function PlayPanel({ canPlay, remaining, play, updating, installing, onPl
       <button
         type="button"
         data-testid="play"
-        disabled={!enabled}
+        disabled={!canPlay}
         onClick={onPlay}
         title={playTexts.buttonHint}
         className={cn(
           "group flex h-[58px] items-center justify-center gap-3 rounded-md font-display text-[22px] font-semibold transition duration-200",
-          enabled
+          canPlay
             ? "bg-primary text-primary-foreground hover:bg-foreground active:scale-[.98]"
             : "border border-white/10 bg-muted text-muted-foreground/65",
         )}

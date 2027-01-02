@@ -9,6 +9,8 @@ import type {
 } from "./types";
 
 const connectionFailures: Partial<Record<SessionOutcome, string>> = {
+  server_starting: "Der GVMP-Server startet gerade. Lass FiveM geöffnet und versuche es in ein paar Minuten erneut.",
+  server_info_failed: "FiveM konnte die Serverdaten nicht laden. Prüfe deine Internetverbindung und versuche es erneut.",
   still_rejected: "FiveM konnte die Anmeldung auch nach mehreren Versuchen nicht bestätigen. Starte FiveM neu und versuche es noch einmal.",
   other_error: "Die Verbindung wurde abgelehnt oder unterbrochen. Prüfe die Meldung in FiveM, bevor du es erneut versuchst.",
   start_failed: "FiveM konnte nicht gestartet werden. Prüfe die Installation und versuche es erneut.",

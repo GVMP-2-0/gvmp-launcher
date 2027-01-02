@@ -114,6 +114,10 @@ function scenario(name: string | null): Scenario {
     }
     case "join-failed":
       return { components: allReady(), sessionOutcome: "still_rejected" };
+    case "server-starting":
+      return { components: allReady(), sessionOutcome: "server_starting" };
+    case "server-info-failed":
+      return { components: allReady(), identity: signedIn, sessionOutcome: "server_info_failed" };
     case "discord-close-failed":
       return { components: allReady(), sessionOutcome: "discord_missing", closeFails: true };
     case "rejoin":

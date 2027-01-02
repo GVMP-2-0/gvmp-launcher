@@ -248,6 +248,8 @@ pub async fn play(
                     outcome,
                     WatchOutcome::DiscordMissing
                         | WatchOutcome::StillRejected
+                        | WatchOutcome::ServerStarting
+                        | WatchOutcome::ServerInfoFailed
                         | WatchOutcome::OtherError
                         | WatchOutcome::StartFailed
                         | WatchOutcome::TimedOut

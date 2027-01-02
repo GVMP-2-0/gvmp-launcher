@@ -62,6 +62,8 @@ export type SessionEvent =
 export type SessionOutcome =
   | "connected"
   | "still_rejected"
+  | "server_starting"
+  | "server_info_failed"
   | "other_error"
   | "start_failed"
   | "timed_out"

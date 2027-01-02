@@ -24,6 +24,7 @@ src-tauri/gen/
 *.msi
 *.ts3_plugin
 *.old
+*.exe.old.pending
 *.exe.new
 *.tmp
 *.local

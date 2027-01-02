@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 
 const FRESH_SUFFIX: &str = "new";
 const PREVIOUS_SUFFIX: &str = "old";
+const UNCONFIRMED_SUFFIX: &str = "old.pending";
 const PE_POINTER_OFFSET: usize = 0x3C;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -59,11 +60,24 @@ pub fn is_windows_program(bytes: &[u8]) -> bool {
 }
 
 pub fn replace(exe: &Path, bytes: &[u8]) -> Result<(), ReplaceError> {
+    replace_with_backup(exe, bytes, PREVIOUS_SUFFIX)
+}
+
+// A follow-up update can arrive before the current version has finished starting.
+pub fn replace_before_ready(exe: &Path, bytes: &[u8]) -> Result<(), ReplaceError> {
+    if sidecar(exe, PREVIOUS_SUFFIX).try_exists().unwrap_or(true) {
+        replace_with_backup(exe, bytes, UNCONFIRMED_SUFFIX)
+    } else {
+        replace(exe, bytes)
+    }
+}
+
+fn replace_with_backup(exe: &Path, bytes: &[u8], suffix: &str) -> Result<(), ReplaceError> {
     if !is_windows_program(bytes) {
         return Err(ReplaceError::NotAProgram);
     }
     let fresh = sidecar(exe, FRESH_SUFFIX);
-    let previous = sidecar(exe, PREVIOUS_SUFFIX);
+    let previous = sidecar(exe, suffix);
 
     if let Err(error) = store(&fresh, bytes) {
         let _ = fs::remove_file(&fresh);
@@ -85,7 +99,8 @@ pub fn replace(exe: &Path, bytes: &[u8]) -> Result<(), ReplaceError> {
 pub fn cleanup(exe: &Path) -> bool {
     let fresh = remove_if_present(&sidecar(exe, FRESH_SUFFIX)).is_ok();
     let previous = remove_if_present(&sidecar(exe, PREVIOUS_SUFFIX)).is_ok();
-    fresh && previous
+    let unconfirmed = remove_if_present(&sidecar(exe, UNCONFIRMED_SUFFIX)).is_ok();
+    fresh && previous && unconfirmed
 }
 
 #[cfg(test)]
@@ -155,6 +170,28 @@ mod tests {
         assert!(cleanup(&exe));
         assert_eq!(names(&dir), vec!["GVMP-Launcher.exe"]);
         assert!(cleanup(&exe));
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn consecutive_updates_keep_the_original_backup_until_startup_succeeds() {
+        let dir = workspace("pending");
+        let exe = dir.join("GVMP-Launcher.exe");
+        fs::write(&exe, program(b"one")).unwrap();
+
+        replace_before_ready(&exe, &program(b"two")).unwrap();
+        replace_before_ready(&exe, &program(b"three")).unwrap();
+        assert_eq!(fs::read(&exe).unwrap(), program(b"three"));
+        assert_eq!(
+            fs::read(dir.join("GVMP-Launcher.exe.old")).unwrap(),
+            program(b"one")
+        );
+        assert_eq!(
+            fs::read(dir.join("GVMP-Launcher.exe.old.pending")).unwrap(),
+            program(b"two")
+        );
+        assert!(cleanup(&exe));
+        assert_eq!(names(&dir), vec!["GVMP-Launcher.exe"]);
         let _ = fs::remove_dir_all(&dir);
     }
 

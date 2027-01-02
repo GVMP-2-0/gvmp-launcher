@@ -166,6 +166,11 @@ export function useLauncher(backend: Backend) {
     };
   }, [backend, refresh]);
 
+  const ready = launcher !== null;
+  useEffect(() => {
+    if (ready) void backend.launcherReady().catch(() => undefined);
+  }, [backend, ready]);
+
   const busy = Object.keys(activities).length > 0;
   useEffect(() => {
     const timer = window.setInterval(

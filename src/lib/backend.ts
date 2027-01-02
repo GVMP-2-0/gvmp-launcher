@@ -39,6 +39,7 @@ export interface Backend {
   minimize(): Promise<void>;
   close(): Promise<void>;
   startUpdateCheck(): Promise<void>;
+  launcherReady(): Promise<void>;
   shortcutOffer(): Promise<boolean>;
   createDesktopShortcut(): Promise<void>;
   dismissShortcutOffer(): Promise<void>;
@@ -85,6 +86,7 @@ function createTauriBackend(): Backend {
     appVersion: () => invoke("app_version"),
     minimize: () => invoke("minimize_window"),
     close: () => invoke("close_window"),
+    launcherReady: () => invoke("launcher_ready"),
     startUpdateCheck: async () => {
       await updateListener;
       return invoke("start_update_check");

@@ -6,6 +6,7 @@ use gvmp_launcher_core::selfupdate;
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager};
 use tauri_plugin_updater::UpdaterExt;
+use tokio::sync::{Mutex as AsyncMutex, MutexGuard};
 use tokio::time::timeout;
 
 use crate::Shared;
@@ -17,6 +18,7 @@ const CLEANUP_ATTEMPTS: u32 = 40;
 const CLEANUP_INTERVAL: Duration = Duration::from_millis(500);
 
 static SWAPPING: Mutex<bool> = Mutex::new(false);
+static READY: std::sync::Once = std::sync::Once::new();
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(tag = "phase", rename_all = "snake_case")]
@@ -31,7 +33,6 @@ enum UpdateStatus {
 
 enum Outcome {
     Unchanged,
-    Replaced,
     CheckFailed,
     DownloadFailed,
     Failed,
@@ -54,19 +55,26 @@ fn remove_previous_version() {
     });
 }
 
-fn busy(app: &AppHandle) -> bool {
-    let state = app.state::<Shared>();
-    let installing = !state.installs.lock().unwrap().is_empty();
-    installing
-        || state.playing.load(Ordering::SeqCst)
-        || state.launch_generation.load(Ordering::SeqCst) != 0
+#[tauri::command]
+pub fn launcher_ready() {
+    if !cfg!(debug_assertions) {
+        READY.call_once(remove_previous_version);
+    }
+}
+
+// Wait for a pending play command. Only a successful launch rules out a restart.
+async fn lock_for_update(game_started: &AsyncMutex<bool>) -> Option<MutexGuard<'_, bool>> {
+    let started = game_started.lock().await;
+    if *started {
+        return None;
+    }
+    Some(started)
 }
 
 async fn update(app: &AppHandle) -> Outcome {
     if cfg!(debug_assertions) {
         return Outcome::Unchanged;
     }
-    remove_previous_version();
     let Ok(updater) = app.updater() else {
         return Outcome::CheckFailed;
     };
@@ -75,10 +83,13 @@ async fn update(app: &AppHandle) -> Outcome {
         Ok(Ok(None)) => return Outcome::Unchanged,
         _ => return Outcome::CheckFailed,
     };
-    if busy(app) {
+    let state = app.state::<Shared>();
+    let Some(_launch) = lock_for_update(&state.game_started).await else {
+        return Outcome::Unchanged;
+    };
+    if !state.installs.lock().unwrap().is_empty() {
         return Outcome::Unchanged;
     }
-    let state = app.state::<Shared>();
     let Some(url) = state.config.launcher_download(&update.version) else {
         return Outcome::CheckFailed;
     };
@@ -107,19 +118,20 @@ async fn update(app: &AppHandle) -> Outcome {
         return Outcome::DownloadFailed;
     };
     let _ = state.update_download.set(url);
-    if busy(app) {
-        return Outcome::Failed;
-    }
     let Ok(exe) = tauri::process::current_binary(&app.env()) else {
         return Outcome::Failed;
     };
     let replaced = tauri::async_runtime::spawn_blocking(move || {
         *SWAPPING.lock().unwrap() = true;
-        selfupdate::replace(&exe, &bytes)
+        if READY.is_completed() {
+            selfupdate::replace(&exe, &bytes)
+        } else {
+            selfupdate::replace_before_ready(&exe, &bytes)
+        }
     })
     .await;
     match replaced {
-        Ok(Ok(())) => Outcome::Replaced,
+        Ok(Ok(())) => app.restart(),
         _ => Outcome::Failed,
     }
 }
@@ -127,7 +139,6 @@ async fn update(app: &AppHandle) -> Outcome {
 pub fn spawn(app: AppHandle) {
     tauri::async_runtime::spawn(async move {
         match update(&app).await {
-            Outcome::Replaced => app.restart(),
             Outcome::CheckFailed => {
                 let _ = app.emit(EVENT, UpdateStatus::CheckFailed);
             }
@@ -154,6 +165,26 @@ mod tests {
     use super::UpdateStatus;
 
     const TARGET: &str = "windows-x86_64";
+
+    #[test]
+    fn a_failed_start_allows_the_pending_update() {
+        tauri::async_runtime::block_on(async {
+            let started = super::AsyncMutex::new(false);
+            let play = started.try_lock().unwrap();
+            let mut update = std::pin::pin!(super::lock_for_update(&started));
+            let mut cx = std::task::Context::from_waker(std::task::Waker::noop());
+            assert!(std::future::Future::poll(update.as_mut(), &mut cx).is_pending());
+            drop(play);
+            let _update = update.await.unwrap();
+            assert!(started.try_lock().is_err());
+        });
+    }
+
+    #[test]
+    fn a_started_game_prevents_a_launcher_restart() {
+        let started = super::AsyncMutex::new(true);
+        assert!(tauri::async_runtime::block_on(super::lock_for_update(&started)).is_none());
+    }
 
     #[test]
     fn reads_the_release_manifest_of_the_bare_program() {

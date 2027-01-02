@@ -349,6 +349,7 @@ export function createMockBackend(name: string | null): Backend {
 
     async minimize() {},
     async close() {},
+    async launcherReady() {},
 
     async startUpdateCheck() {
       window.setTimeout(() => {

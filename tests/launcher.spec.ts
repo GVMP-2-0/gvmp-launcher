@@ -97,6 +97,38 @@ test("unknown plugins are left in place until the user chooses to reinstall", as
   await expect(page.getByTestId("play")).toBeEnabled();
 });
 
+test("the launcher only confirms startup after rendering the first component check", async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.assign(window, {
+      __TAURI_EVENT_PLUGIN_INTERNALS__: { unregisterListener() {} },
+      __TAURI_INTERNALS__: {
+        transformCallback: () => 1,
+        async invoke(command: string) {
+          const root = document.documentElement;
+          if (command === "start_update_check") root.dataset.checking = "yes";
+          if (command === "get_state") {
+            if (!root.dataset.retry) throw new Error("detection failed");
+            return { can_play: false, components: [{ id: "gta", status: "ready", actions: [] }] };
+          }
+          if (command === "launcher_ready") {
+            root.dataset.ready ??= document.querySelector('[data-testid="card-gta"]') ? "yes" : "early";
+          }
+          if (command === "get_settings") return {};
+        },
+      },
+    });
+  });
+  await page.goto("/");
+  const root = page.locator("html");
+  await expect(root).toHaveAttribute("data-checking", "yes");
+  await expect(root).not.toHaveAttribute("data-ready");
+  await page.evaluate(() => {
+    document.documentElement.dataset.retry = "yes";
+    window.dispatchEvent(new Event("focus"));
+  });
+  await expect(root).toHaveAttribute("data-ready", "yes");
+});
+
 test("a failed update check allows playing without suggesting a missing release", async ({ page }) => {
   await page.goto("/?scenario=check-failed");
   await expect(page.getByTestId("update-banner")).toContainText("Update-Prüfung");

@@ -71,11 +71,16 @@ export function App({ backend }: AppProps) {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const { update, play } = launcher;
   const updating = isUpdating(update);
+  const canStart = Boolean(launcher.launcher?.can_play) && !play.running && !updating && !launcher.busy;
   const components = launcher.launcher?.components ?? [];
   const gta = components.find((component) => component.id === "gta");
   const ready = components.filter((component) => component.status === "ready").length;
   const otherDialog =
     settingsOpen || play.attention !== null || launcher.session !== null || launcher.discordHelp !== "closed";
+  const retrySession = () => {
+    launcher.dismissSession();
+    void launcher.startPlay();
+  };
 
   return (
     <main className="relative h-full w-full overflow-hidden bg-background">
@@ -115,7 +120,7 @@ export function App({ backend }: AppProps) {
               </div>
             )}
             <PlayPanel
-              canPlay={Boolean(launcher.launcher?.can_play)}
+              canPlay={canStart}
               remaining={launcher.launcher ? components.length - ready : null}
               play={play}
               updating={updating}
@@ -190,8 +195,10 @@ export function App({ backend }: AppProps) {
       {launcher.session && (
         <SessionDialog
           session={launcher.session}
+          diagnostics={launcher.diagnostics}
           onCancel={launcher.cancelSession}
           onDismiss={launcher.dismissSession}
+          onRetry={canStart ? retrySession : undefined}
         />
       )}
 

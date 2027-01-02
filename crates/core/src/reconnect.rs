@@ -30,8 +30,8 @@ const LOG_PREFIX: &str = "citizenfx_log_";
 const LOG_SUFFIX: &str = ".log";
 const ERROR_MARKER: &str = "OnConnectionError:";
 const REJECTION_MARKER: &str = "ticket authorization failed. (4)";
-const CONNECTED_MARKERS: [&str; 2] = ["Received connectOK", "Requesting server endpoints"];
-const ATTEMPT_MARKER: &str = "Requesting server variables";
+const CONNECTED_MARKER: &str = "Received connectOK";
+const ATTEMPT_MARKERS: [&str; 2] = ["Requesting server variables", "Requesting server endpoints"];
 const LOSS_MARKER: &str = "Killing network: ";
 const LOSS_END_MARKER: &str = "Killing network, stage 2";
 const TIMEOUT_HINTS: [&str; 2] = ["Timed out", "timed out"];
@@ -65,6 +65,8 @@ pub enum SessionEvent {
 pub enum WatchOutcome {
     Connected,
     StillRejected,
+    ServerStarting,
+    ServerInfoFailed,
     OtherError,
     StartFailed,
     TimedOut,
@@ -273,13 +275,16 @@ fn wait_for_server(
     }
 }
 
-fn loss_reason(server: &ServerConfig, lines: &[String]) -> Option<LossReason> {
-    let text = lines.join("\n");
-    if server
+fn is_restart(server: &ServerConfig, text: &str) -> bool {
+    server
         .restart_markers
         .iter()
         .any(|marker| text.contains(marker.as_str()))
-    {
+}
+
+fn loss_reason(server: &ServerConfig, lines: &[String]) -> Option<LossReason> {
+    let text = lines.join("\n");
+    if is_restart(server, &text) {
         Some(LossReason::Restart)
     } else if TIMEOUT_HINTS.iter().any(|hint| text.contains(hint)) {
         Some(LossReason::ConnectionLost)
@@ -294,7 +299,7 @@ fn await_connection(
     options: &WatchOptions<'_>,
     busy_limit: u32,
     keep_going: &dyn Fn() -> bool,
-) -> Result<(), WatchOutcome> {
+) -> Result<Vec<String>, WatchOutcome> {
     let platform = ctx.platform;
     let server = &ctx.config.server;
     let endpoint = server.preconnect_endpoint.as_deref();
@@ -309,7 +314,7 @@ fn await_connection(
     let mut elapsed = 0;
     let mut retries = 0;
     let mut busy_retries = 0;
-    let mut resend_in: Option<u64> = None;
+    let mut resend_at = None;
     let mut waited = 0;
     loop {
         if waited >= timeout {
@@ -326,14 +331,6 @@ fn await_connection(
             check_active(keep_going)?;
             since_refresh = 0;
         }
-        if let Some(left) = resend_in {
-            if left > POLL_MS {
-                resend_in = Some(left - POLL_MS);
-            } else {
-                resend_in = None;
-                start_if_active(ctx, keep_going)?;
-            }
-        }
         if let (Some(game_dir), true, true) = (
             options.game_dir,
             elapsed >= START_GRACE_MS,
@@ -345,28 +342,34 @@ fn await_connection(
             }
         }
 
-        let lines = reader.fresh_lines();
+        let mut lines = reader.fresh_lines();
         for (index, line) in lines.iter().enumerate() {
-            if line.contains(ATTEMPT_MARKER) {
-                attempt_seen = true;
-            }
-            if CONNECTED_MARKERS.iter().any(|marker| line.contains(marker)) {
-                return Ok(());
-            }
-            if !line.contains(ERROR_MARKER) {
+            let Some((_, error)) = line.split_once(ERROR_MARKER) else {
+                if line.contains(CONNECTED_MARKER) {
+                    // A disconnect can already follow connectOK in the same read.
+                    return Ok(lines.split_off(index + 1));
+                }
+                // FiveM still has to resolve endpoints and load server data before connectOK.
+                if ATTEMPT_MARKERS.iter().any(|marker| line.contains(marker)) {
+                    attempt_seen = true;
+                    resend_at = None;
+                }
                 continue;
-            }
+            };
             if line.contains(REJECTION_MARKER) {
                 if retries >= options.max_retries {
                     return Err(WatchOutcome::StillRejected);
                 }
-                start_if_active(ctx, keep_going)?;
+                resend_at = Some(elapsed);
                 retries += 1;
                 waited = 0;
                 continue;
             }
-            let context = lines[index..]
+            let continuation = lines[index + 1..]
                 .iter()
+                .take_while(|line| !line.contains(ERROR_MARKER));
+            let context = std::iter::once(line)
+                .chain(continuation)
                 .take(ERROR_CONTEXT_LINES)
                 .map(String::as_str)
                 .collect::<Vec<_>>()
@@ -383,11 +386,28 @@ fn await_connection(
                 .iter()
                 .any(|marker| context.contains(marker.as_str()));
             if !busy || busy_retries >= busy_limit {
+                let error = error.trim_start();
+                if error.starts_with("Failed to fetch server variables.")
+                    || error.starts_with("Failed to fetch /info.json to obtain policy metadata.")
+                {
+                    return Err(WatchOutcome::ServerInfoFailed);
+                }
+                if busy
+                    && (context.contains("The server is starting up")
+                        || is_restart(server, &context))
+                {
+                    return Err(WatchOutcome::ServerStarting);
+                }
                 return Err(WatchOutcome::OtherError);
             }
             busy_retries += 1;
-            resend_in = Some(BUSY_RETRY_MS);
+            resend_at = Some(elapsed + BUSY_RETRY_MS);
             waited = 0;
+        }
+        // A fresh attempt or confirmation may arrive on the very poll when a retry is due.
+        if resend_at.is_some_and(|at| elapsed >= at) {
+            resend_at = None;
+            start_if_active(ctx, keep_going)?;
         }
     }
 }
@@ -395,6 +415,7 @@ fn await_connection(
 fn follow_session(
     ctx: &Context<'_>,
     reader: &mut LogReader<'_>,
+    mut pending: Vec<String>,
     game_dir: &str,
     keep_going: &dyn Fn() -> bool,
 ) -> Result<(LossReason, u64), WatchOutcome> {
@@ -407,7 +428,7 @@ fn follow_session(
         lasted += SESSION_POLL_MS;
 
         let mut complete = false;
-        for line in reader.fresh_lines() {
+        for line in pending.drain(..).chain(reader.fresh_lines()) {
             match loss.as_mut() {
                 Some(_) if line.contains(LOSS_END_MARKER) => {
                     complete = true;
@@ -490,14 +511,16 @@ pub fn watch(
     let mut busy_limit = 0;
     let mut quick_rejoins = 0;
     loop {
-        if let Err(outcome) = await_connection(ctx, &mut reader, options, busy_limit, keep_going) {
-            return outcome;
-        }
+        let pending = match await_connection(ctx, &mut reader, options, busy_limit, keep_going) {
+            Ok(lines) => lines,
+            Err(outcome) => return outcome,
+        };
         on_event(SessionEvent::Connected);
         let Some(game_dir) = options.game_dir else {
             return WatchOutcome::Connected;
         };
-        let (reason, lasted) = match follow_session(ctx, &mut reader, game_dir, keep_going) {
+        let (reason, lasted) = match follow_session(ctx, &mut reader, pending, game_dir, keep_going)
+        {
             Ok(loss) => loss,
             Err(outcome) => return outcome,
         };
@@ -547,6 +570,9 @@ mod tests {
     const CONNECTED: &str =
         "[     49718] [b3889_GTAProce]                67624/ ^2Received connectOK: ServerID 719, SlotID 128, HostID 65535\n";
     const STARTING: &str = "[     25140] [b3889_GTAProce]  UV loop: httpClient/ OnConnectionError: Connection rejected by server: The server is starting up.\n";
+    const ENDPOINTS: &str = "OnConnectionProgress: Requesting server endpoints...\n";
+    const METADATA_FAILED: &str =
+        "OnConnectionError: Failed to fetch /info.json to obtain policy metadata.\n";
 
     fn dir() -> String {
         format!("{LOCAL}\\FiveM\\FiveM.app\\logs")
@@ -692,13 +718,151 @@ mod tests {
     }
 
     #[test]
-    fn leaves_other_errors_alone() {
+    fn reports_a_failed_download_after_requesting_endpoints() {
+        let file = log(FIRST_LOG);
+        let error = "OnConnectionError: failure downloading resource example\n";
+        let platform = FakePlatform::new()
+            .after_ms(
+                1_000,
+                Effect::Write(file.clone(), format!("{VARIABLES}{ENDPOINTS}")),
+            )
+            .after_ms(
+                3_000,
+                Effect::Write(file, format!("{VARIABLES}{ENDPOINTS}{error}")),
+            );
+        assert_eq!(
+            watch(&platform, LogMark::default(), 2),
+            WatchOutcome::OtherError
+        );
+        assert!(platform.calls().is_empty());
+    }
+
+    #[test]
+    fn waits_for_connect_ok_after_requesting_endpoints() {
+        let file = log(FIRST_LOG);
+        let platform = FakePlatform::new()
+            .after_ms(1_000, Effect::Write(file.clone(), ENDPOINTS.to_string()))
+            .after_ms(
+                12_000,
+                Effect::Write(file, format!("{ENDPOINTS}{CONNECTED}")),
+            );
+        assert_eq!(
+            watch(&platform, LogMark::default(), 2),
+            WatchOutcome::Connected
+        );
+        assert_eq!(platform.slept_ms(), 12_000);
+        assert!(platform.calls().is_empty());
+    }
+
+    #[test]
+    fn reports_missing_server_data_during_a_rejoin() {
+        let (platform, _) = repeated_restarts(2_000, 1);
+        let platform = platform
+            .after_ms(
+                16_000,
+                Effect::Write(log(SECOND_LOG), format!("{ENDPOINTS}{METADATA_FAILED}")),
+            )
+            .after_ms(21_000, Effect::Exit(game_dir()));
+        let (outcome, events) = follow(&platform, &|| true);
+        assert_eq!(outcome, WatchOutcome::ServerInfoFailed);
+        assert_eq!(events.last(), Some(&SessionEvent::Starting));
+        assert_eq!(
+            actions(&platform),
+            vec![format!("close:{}", game_dir()), GAME.to_string()]
+        );
+    }
+
+    #[test]
+    fn skips_a_pending_retry_when_fivem_is_connecting() {
+        let (platform, _) = repeated_restarts(2_000, 1);
+        let file = log(SECOND_LOG);
+        let due = 16_000 + BUSY_RETRY_MS;
+        let platform = platform
+            .after_ms(16_000, Effect::Write(file.clone(), STARTING.to_string()))
+            .after_ms(
+                due,
+                Effect::Write(file.clone(), format!("{STARTING}{VARIABLES}")),
+            )
+            .after_ms(
+                due + 2_000,
+                Effect::Write(file, format!("{STARTING}{VARIABLES}{CONNECTED}")),
+            )
+            .after_ms(due + 5_000, Effect::Exit(game_dir()));
+        let (outcome, events) = follow(&platform, &|| true);
+        assert_eq!(outcome, WatchOutcome::GameClosed);
+        assert_eq!(events.last(), Some(&SessionEvent::Connected));
+        assert_eq!(
+            actions(&platform),
+            vec![format!("close:{}", game_dir()), GAME.to_string()]
+        );
+    }
+
+    #[test]
+    fn times_out_without_connect_ok() {
+        let platform = FakePlatform::new().file_with(&log(FIRST_LOG), ENDPOINTS);
+        assert_eq!(
+            watch(&platform, LogMark::default(), 2),
+            WatchOutcome::TimedOut
+        );
+        assert!(platform.calls().is_empty());
+    }
+
+    #[test]
+    fn skips_a_ticket_retry_when_another_attempt_has_started() {
+        let platform = FakePlatform::new().file_with(
+            &log(FIRST_LOG),
+            &format!("{REJECTED}{VARIABLES}{CONNECTED}"),
+        );
+        assert_eq!(
+            watch(&platform, LogMark::default(), 2),
+            WatchOutcome::Connected
+        );
+        assert!(platform.calls().is_empty());
+    }
+
+    #[test]
+    fn distinguishes_server_errors_from_other_rejections() {
+        for (error, expected) in [
+            (
+                "Failed to fetch server variables. Details",
+                WatchOutcome::ServerInfoFailed,
+            ),
+            (
+                "Connection rejected by server: Server-Neustart",
+                WatchOutcome::ServerStarting,
+            ),
+            (
+                "Connection rejected by server:\nGrund: Server-Neustart",
+                WatchOutcome::ServerStarting,
+            ),
+            (
+                "Connection rejected by server: Other error\nOnConnectionError: The server is starting up.",
+                WatchOutcome::OtherError,
+            ),
+            (
+                "Connection rejected by server: Received connectOK",
+                WatchOutcome::OtherError,
+            ),
+            (
+                "Connection rejected by server: Other error",
+                WatchOutcome::OtherError,
+            ),
+        ] {
+            let platform = FakePlatform::new()
+                .file_with(&log(FIRST_LOG), &format!("OnConnectionError: {error}\n"));
+            assert_eq!(watch(&platform, LogMark::default(), 2), expected);
+            assert!(platform.calls().is_empty());
+        }
+    }
+
+    #[test]
+    fn reports_a_starting_server_without_retrying_the_initial_join() {
         let file = log("CitizenFX_log_2026-11-28T173353.log");
         let platform = FakePlatform::new()
             .after_ms(1_000, Effect::Write(file, format!("{VARIABLES}{STARTING}")));
         assert_eq!(
             watch(&platform, LogMark::default(), 2),
-            WatchOutcome::OtherError
+            WatchOutcome::ServerStarting
         );
         assert!(platform.calls().is_empty());
     }
@@ -954,6 +1118,25 @@ mod tests {
             .count();
         assert_eq!(probes, 6 + 2);
         assert_eq!(platform.slept_ms(), 50_000);
+    }
+
+    #[test]
+    fn reads_disconnects_in_the_same_batch_as_connect_ok() {
+        let file = log(FIRST_LOG);
+        let platform = playing().file_with(&file, &format!("{CONNECTED}{SHUTDOWN}"));
+        let (outcome, events) = follow(&platform, &|| platform.slept_ms() < 3_000);
+        assert_eq!(outcome, WatchOutcome::Stopped);
+        assert_eq!(
+            events,
+            vec![SessionEvent::Connected, lost(LossReason::Restart)]
+        );
+        assert!(actions(&platform).is_empty());
+
+        let platform = playing().file_with(&file, &format!("{CONNECTED}{ADMIN_KICK}"));
+        let (outcome, events) = follow(&platform, &|| platform.slept_ms() < 3_000);
+        assert_eq!(outcome, WatchOutcome::Kicked);
+        assert_eq!(events, vec![SessionEvent::Connected]);
+        assert!(actions(&platform).is_empty());
     }
 
     #[test]

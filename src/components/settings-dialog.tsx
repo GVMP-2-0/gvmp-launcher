@@ -1,11 +1,10 @@
-import { useState } from "react";
-import { copyText } from "../lib/clipboard";
 import { cn } from "../lib/format";
 import { dialogTexts, settingsTexts, shortcutTexts } from "../lib/texts";
 import type { ShortcutResult } from "../hooks/use-launcher";
 import type { Settings } from "../lib/types";
 import { Button } from "./button";
 import { Concealed } from "./concealed";
+import { Diagnostics } from "./diagnostics";
 import { Dialog } from "./dialog";
 
 interface SettingsDialogProps {
@@ -81,7 +80,6 @@ export function SettingsDialog({
   onClose,
 }: SettingsDialogProps) {
   const shownPath = settings.gta_path ?? detectedGtaPath;
-  const [copied, setCopied] = useState<boolean | null>(null);
   return (
     <Dialog
       title={settingsTexts.title}
@@ -156,12 +154,7 @@ export function SettingsDialog({
           {settingsTexts.shortcutCreate}
         </Button>
       </div>
-      <div className="mt-5 flex items-center justify-between gap-4 border-t border-white/10 pt-4">
-        <p className="text-xs text-muted-foreground">{settingsTexts.diagnosticsHint}</p>
-        <Button data-testid="copy-diagnostics" onClick={async () => setCopied(await copyText(diagnostics))}>
-          {copied === null ? settingsTexts.diagnostics : copied ? settingsTexts.copied : settingsTexts.copyFailed}
-        </Button>
-      </div>
+      <Diagnostics report={diagnostics} />
       {settingsFailed && <p role="alert" className="mt-3 text-warning">{settingsTexts.saveFailed}</p>}
     </Dialog>
   );

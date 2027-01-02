@@ -7,7 +7,8 @@ export async function copyText(text: string): Promise<boolean> {
     area.value = text;
     area.style.position = "fixed";
     area.style.opacity = "0";
-    document.body.appendChild(area);
+    const focused = document.activeElement;
+    (focused?.closest("dialog") ?? document.body).appendChild(area);
     area.select();
     let copied = false;
     try {
@@ -16,6 +17,7 @@ export async function copyText(text: string): Promise<boolean> {
       copied = false;
     }
     area.remove();
+    if (focused instanceof HTMLElement) focused.focus({ preventScroll: true });
     return copied;
   }
 }

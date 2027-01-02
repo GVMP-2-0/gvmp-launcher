@@ -5,6 +5,7 @@ import { connectionFailure, diagnosticText, isUpdating } from "../src/lib/launch
 
 test("displays failed joins including exhausted retries even without a previous reconnect", () => {
   for (const outcome of [
+    "server_starting", "server_info_failed",
     "still_rejected", "other_error", "start_failed", "timed_out", "close_blocked", "server_unreachable", "gave_up",
   ]) {
     assert.ok(connectionFailure(outcome), outcome);

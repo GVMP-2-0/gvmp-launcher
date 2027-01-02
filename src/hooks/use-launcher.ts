@@ -42,7 +42,7 @@ const idlePlay: PlayState = { running: false, step: null, attention: null, faile
 
 export type SessionState =
   | { stage: SessionStage; reason: LossReason; until: number | null }
-  | { stage: "failed"; message: string };
+  | { stage: "failed"; message: string; outcome: SessionOutcome };
 
 export type DiscordHelp = "closed" | "open" | "restarting" | "close_failed";
 
@@ -144,7 +144,7 @@ export function useLauncher(backend: Backend) {
           setDiscordHelp("open");
           return;
         }
-        setSession(message ? { stage: "failed", message } : null);
+        setSession(message ? { stage: "failed", message, outcome } : null);
       }),
     ];
     void backend.startUpdateCheck().catch(() => setUpdate({ phase: "check_failed" }));
